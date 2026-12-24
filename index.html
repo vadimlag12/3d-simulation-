@@ -614,12 +614,17 @@
       el.className = 'status' + (cls ? ' ' + cls : '');
     }
 
+    if (!container) {
+      setStatus(handStatus, 'Не найден #canvas-container.', 'err');
+      throw new Error('Missing #canvas-container');
+    }
+
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x101116);
     scene.fog = new THREE.Fog(0x101116, 16, 48);
 
-    const initW = Math.max(container.clientWidth, 320);
-    const initH = Math.max(container.clientHeight, 240);
+    const initW = Math.max(container.clientWidth || 0, 320);
+    const initH = Math.max(container.clientHeight || 0, 240);
     const camera = new THREE.PerspectiveCamera(48, initW / initH, 0.1, 150);
     camera.position.set(0, 4.8, 10.5);
 
@@ -683,8 +688,9 @@
     });
 
     function handleResize() {
-      const w = Math.max(container.clientWidth, 1);
-      const h = Math.max(container.clientHeight, 1);
+      if (!container) return;
+      const w = Math.max(container.clientWidth || 0, 1);
+      const h = Math.max(container.clientHeight || 0, 1);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
