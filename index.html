@@ -2,9 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>3D Hand Physics Sandbox — Pro</title>
   <style>
     :root {
@@ -17,170 +15,56 @@
       --danger: #ff453a;
       --text: #f4f4f6;
       --muted: #9898a6;
+      --ok: #30d158;
+      --warn: #ff9f0a;
     }
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      -webkit-tap-highlight-color: transparent;
-    }
-    html, body {
-      width: 100%;
-      height: 100vh;
-      height: 100dvh;
-      overflow: hidden;
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
       background: var(--bg);
       color: var(--text);
-      font-family: 'Inter', system-ui, -apple-system, sans-serif;
-      user-select: none;
-      -webkit-user-select: none;
-    }
-    body {
-      display: flex;
-      position: relative;
-    }
-    #canvas-container {
-      flex: 1;
-      position: relative;
       overflow: hidden;
-      touch-action: none;
-    }
-    #canvas-container canvas {
-      display: block;
-      width: 100% !important;
-      height: 100% !important;
-      touch-action: none;
-    }
-    #hud-overlay {
-      position: absolute;
-      top: max(12px, env(safe-area-inset-top));
-      left: max(12px, env(safe-area-inset-left));
-      right: 64px;
-      pointer-events: none;
       display: flex;
-      flex-direction: column;
-      gap: 6px;
-      z-index: 5;
+      height: 100vh;
+      user-select: none;
+    }
+    #canvas-container { flex: 1; position: relative; overflow: hidden; min-width: 0; }
+    #hud-overlay {
+      position: absolute; top: 16px; left: 16px; pointer-events: none;
+      display: flex; flex-direction: column; gap: 6px; z-index: 5;
     }
     .hud-badge {
-      background: rgba(24, 24, 28, 0.78);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      border: 1px solid var(--border);
-      padding: 6px 12px;
-      border-radius: 8px;
-      font-size: 0.78rem;
-      color: var(--muted);
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      width: fit-content;
-      max-width: 100%;
+      background: rgba(24, 24, 28, 0.78); backdrop-filter: blur(8px);
+      border: 1px solid var(--border); padding: 6px 12px; border-radius: 8px;
+      font-size: 0.8rem; color: var(--muted); display: inline-flex;
+      align-items: center; gap: 8px; width: fit-content;
     }
     .hud-badge strong { color: var(--text); font-weight: 600; }
-    .dot {
-      width: 8px;
-      height: 8px;
-      flex-shrink: 0;
-      border-radius: 50%;
-      background: var(--muted);
-    }
-    .dot.active { background: #30d158; box-shadow: 0 0 8px #30d158; }
-    .dot.pinch { background: #ff9f0a; box-shadow: 0 0 8px #ff9f0a; }
-
-    #btn-toggle-panel {
-      display: none;
-      position: absolute;
-      top: max(12px, env(safe-area-inset-top));
-      right: max(12px, env(safe-area-inset-right));
-      z-index: 25;
-      width: 44px;
-      height: 44px;
-      padding: 0;
-      border-radius: 12px;
-      background: rgba(24, 24, 28, 0.85);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      border: 1px solid var(--border);
-      color: var(--text);
-      font-size: 1.25rem;
-      align-items: center;
-      justify-content: center;
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
-    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+    .dot.active { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+    .dot.pinch { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
 
     #ui-panel {
-      width: 320px;
-      background: var(--panel);
-      border-left: 1px solid var(--border);
-      padding: 18px;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-      overflow-y: auto;
-      -webkit-overflow-scrolling: touch;
-      z-index: 20;
+      width: 340px; background: var(--panel); border-left: 1px solid var(--border);
+      padding: 14px; display: flex; flex-direction: column; gap: 12px;
+      overflow-y: auto; z-index: 10;
     }
-    .panel-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      border-bottom: 1px solid var(--border);
-      padding-bottom: 10px;
-    }
-    .panel-header-left {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .panel-header h1 { font-size: 1.02rem; font-weight: 700; letter-spacing: -0.01em; }
-    .version { font-size: 0.7rem; color: var(--accent); background: rgba(10,132,255,0.15); padding: 2px 6px; border-radius: 4px; font-weight: 600; }
-    #btn-close-panel {
-      display: none;
-      width: 36px;
-      height: 36px;
-      padding: 0;
-      align-items: center;
-      justify-content: center;
-      border-radius: 8px;
-      font-size: 1.1rem;
-    }
+    .panel-header { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+    .panel-header h1 { font-size: 1.05rem; font-weight: 700; letter-spacing: -0.01em; }
+    .version { font-size: 0.72rem; color: var(--accent); background: rgba(10,132,255,0.15); padding: 2px 6px; border-radius: 4px; }
 
-    h2 {
-      font-size: 0.76rem;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: var(--muted);
-      margin-bottom: 2px;
-    }
-    .section {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      background: rgba(255,255,255,0.02);
-      padding: 10px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-    }
+    h2 { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 2px; display: flex; align-items: center; justify-content: space-between; }
+    .sec-toggle { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 0.8rem; padding: 0 4px; }
+    .section { display: flex; flex-direction: column; gap: 8px; background: rgba(255,255,255,0.02); padding: 10px; border-radius: 10px; border: 1px solid var(--border); }
+    .section-body { display: flex; flex-direction: column; gap: 8px; }
+    .section.collapsed .section-body { display: none; }
     .row { display: flex; gap: 8px; }
     .row > * { flex: 1; min-width: 0; }
 
     button, select, input[type="file"] {
-      background: var(--surface);
-      color: var(--text);
-      border: 1px solid var(--border);
-      padding: 10px 12px;
-      min-height: 40px;
-      border-radius: 8px;
-      cursor: pointer;
-      font-size: 0.85rem;
-      font-weight: 500;
+      background: var(--surface); color: var(--text); border: 1px solid var(--border);
+      padding: 9px 12px; border-radius: 8px; cursor: pointer; font-size: 0.85rem; font-weight: 500;
       transition: background 0.15s, border-color 0.15s, transform 0.1s;
-    }
-    input[type="file"] {
-      width: 100%;
-      font-size: 0.78rem;
-      padding: 8px;
     }
     button:hover, select:hover { background: #2e2e35; border-color: #484854; }
     button:active { transform: scale(0.98); }
@@ -188,86 +72,23 @@
     button.primary:hover { background: var(--accent-hover); }
     button.danger { background: rgba(255, 69, 58, 0.15); border-color: rgba(255, 69, 58, 0.4); color: #ff6961; }
     button.danger:hover { background: rgba(255, 69, 58, 0.25); }
+    button.toggled { background: var(--accent); color: #fff; border-color: var(--accent); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
 
-    #video-wrapper {
-      position: relative;
-      width: 100%;
-      aspect-ratio: 4/3;
-      background: #000;
-      border-radius: 8px;
-      overflow: hidden;
-      border: 1px solid var(--border);
-    }
-    #video-preview {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      transform: scaleX(-1);
-      display: block;
-    }
+    #video-wrapper { position: relative; width: 100%; aspect-ratio: 4/3; background: #000; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); }
+    #video-preview { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: block; }
     .status { font-size: 0.78rem; color: var(--muted); line-height: 1.35; }
     #scan-canvas { display: none; }
-
-    .slider-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      font-size: 0.82rem;
-      color: var(--muted);
-    }
-    input[type="range"] {
-      flex: 1;
-      height: 28px;
-      accent-color: var(--accent);
-      cursor: pointer;
-    }
-    .slider-val {
-      min-width: 34px;
-      text-align: right;
-      color: var(--text);
-      font-variant-numeric: tabular-nums;
-      font-size: 0.8rem;
-    }
-
-    #panel-backdrop {
-      display: none;
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.45);
-      z-index: 15;
-    }
-
-    @media (max-width: 768px) {
-      #btn-toggle-panel { display: inline-flex; }
-      #btn-close-panel { display: inline-flex; }
-      #ui-panel {
-        position: fixed;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        width: 100%;
-        max-height: 76dvh;
-        border-left: none;
-        border-top: 1px solid var(--border);
-        border-radius: 18px 18px 0 0;
-        padding: 16px 16px max(18px, env(safe-area-inset-bottom));
-        box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.55);
-        transform: translateY(105%);
-        transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-      }
-      #ui-panel.open { transform: translateY(0); }
-      #panel-backdrop.open { display: block; }
-      button, select { min-height: 44px; font-size: 0.9rem; }
-      .hud-badge { padding: 5px 10px; font-size: 0.72rem; }
-      #video-wrapper { max-height: 180px; }
-    }
-
-    @media (max-width: 420px) {
-      .hud-tip { display: none; }
-    }
+    .slider-row { display: flex; align-items: center; justify-content: space-between; font-size: 0.8rem; color: var(--muted); }
+    input[type="range"] { width: 55%; accent-color: var(--accent); }
+    .help { font-size: 0.75rem; color: var(--muted); line-height: 1.6; }
+    .help kbd { background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; font-size: 0.72rem; font-family: inherit; }
+    .switch-row { display: flex; align-items: center; justify-content: space-between; font-size: 0.8rem; color: var(--muted); }
+    .switch-row input { accent-color: var(--accent); }
   </style>
+  <!-- MediaPipe Hands (runs locally in browser via WASM/WebGL) -->
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
 </head>
 <body>
   <div id="canvas-container">
@@ -281,69 +102,179 @@
         <span>•</span>
         <span>FPS: <strong id="hud-fps">60</strong></span>
       </div>
-      <div class="hud-badge hud-tip">
-        <span>Tip: <strong>Pinch</strong> thumb &amp; index finger to grab &amp; throw</span>
+      <div class="hud-badge">
+        <span>Gestures: <strong id="hud-gestures">—</strong></span>
+        <span>•</span>
+        <span>Pinch: <strong id="hud-pinch">—</strong></span>
       </div>
     </div>
-
-    <button id="btn-toggle-panel" aria-label="Open controls" title="Controls">⚙️</button>
   </div>
-
-  <div id="panel-backdrop"></div>
 
   <div id="ui-panel">
     <div class="panel-header">
-      <div class="panel-header-left">
-        <h1>Hand Physics Sandbox</h1>
-        <span class="version">PRO</span>
+      <h1>Hand Physics Sandbox</h1>
+      <span class="version">PRO</span>
+    </div>
+
+    <div class="section" data-section="tracking">
+      <h2>Hand Tracking <button class="sec-toggle">▸</button></h2>
+      <div class="section-body">
+        <div id="video-wrapper">
+          <video id="video-preview" autoplay playsinline muted></video>
+        </div>
+        <div class="row">
+          <select id="device-select">
+            <option value="">Default</option>
+            <option value="user">User</option>
+            <option value="environment">Environment</option>
+          </select>
+          <button id="btn-toggle-cam" class="primary">Start Camera</button>
+        </div>
+        <div id="hand-status" class="status">Camera is off. Start to interact with hands.</div>
       </div>
-      <button id="btn-close-panel" aria-label="Close controls">✕</button>
     </div>
 
-    <div class="section">
-      <h2>Hand Tracking</h2>
-      <div id="video-wrapper">
-        <video id="video-preview" autoplay playsinline muted></video>
+    <div class="section" data-section="spawn">
+      <h2>Spawn Objects <button class="sec-toggle">▸</button></h2>
+      <div class="section-body">
+        <div class="row">
+          <select id="preset-select">
+            <option value="box">Cube</option>
+            <option value="sphere">Sphere</option>
+            <option value="cylinder">Cylinder</option>
+            <option value="torus">Torus Ring</option>
+          </select>
+          <button id="btn-add-preset" class="primary">Spawn</button>
+        </div>
+        <button id="btn-spawn-stack">Spawn Pyramid Stack</button>
       </div>
-      <button id="btn-toggle-cam" class="primary">Start Camera</button>
-      <div id="hand-status" class="status">Camera is off. Start to interact with hands.</div>
     </div>
 
-    <div class="section">
-      <h2>Spawn Objects</h2>
-      <div class="row">
-        <select id="preset-select">
-          <option value="box">Cube</option>
-          <option value="sphere">Sphere</option>
-          <option value="cylinder">Cylinder</option>
-          <option value="torus">Torus Ring</option>
-        </select>
-        <button id="btn-add-preset" class="primary">Spawn</button>
+    <div class="section" data-section="import">
+      <h2>Import 3D Model <button class="sec-toggle">▸</button></h2>
+      <div class="section-body">
+        <input type="file" id="file-import" accept=".glb,.gltf,.obj" />
+        <div id="import-status" class="status">Supports .glb, .gltf, .obj (auto-centered & scaled)</div>
+        <div id="import-progress" class="status"></div>
       </div>
-      <button id="btn-spawn-stack">Spawn Pyramid Stack</button>
     </div>
 
-    <div class="section">
-      <h2>Import 3D Model</h2>
-      <input type="file" id="file-import" accept=".glb,.gltf,.obj" />
-      <div id="import-status" class="status">Supports .glb, .gltf, .obj (auto-centered &amp; scaled)</div>
-    </div>
-
-    <div class="section">
-      <h2>Scan Object (White BG)</h2>
-      <button id="btn-scan">Capture &amp; Extrude 3D</button>
-      <div class="status">Hold a dark/colored object against a bright white background.</div>
-    </div>
-
-    <div class="section">
-      <h2>Physics Settings</h2>
-      <div class="slider-row">
-        <span>Gravity</span>
-        <input type="range" id="gravity-slider" min="-20" max="0" step="0.5" value="-9.8" />
-        <span id="gravity-val" class="slider-val">-9.8</span>
+    <div class="section" data-section="scan">
+      <h2>Scan Object (White BG) <button class="sec-toggle">▸</button></h2>
+      <div class="section-body">
+        <button id="btn-scan">Capture & Extrude 3D</button>
+        <button id="btn-scan-calibrate">Calibrate Background</button>
+        <div id="scan-status" class="status">Hold a dark/colored object against a bright white background.</div>
       </div>
-      <div class="row">
-        <button id="btn-reset" class="danger">Reset Scene</button>
+    </div>
+
+    <div class="section" data-section="physics">
+      <h2>Physics Settings <button class="sec-toggle">▸</button></h2>
+      <div class="section-body">
+        <div class="slider-row">
+          <span>Gravity</span>
+          <input type="range" id="gravity-slider" min="-20" max="0" step="0.01" value="-9.82" />
+        </div>
+        <div class="row">
+          <button id="g-std">Standard (-9.82)</button>
+          <button id="g-zero">Zero-G</button>
+        </div>
+        <div class="row">
+          <button id="g-x">X Gravity</button>
+          <button id="g-z">Z Gravity</button>
+        </div>
+        <div class="row">
+          <button id="btn-pause-physics">Pause Physics</button>
+          <button id="btn-step-physics">Step Physics</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="section" data-section="handrig">
+      <h2>Hand Rig <button class="sec-toggle">▸</button></h2>
+      <div class="section-body">
+        <div class="row">
+          <select id="hand-mode">
+            <option value="stylized">Stylized Solid Hand</option>
+            <option value="xray">X-Ray / Wireframe Skeleton</option>
+            <option value="heatmap">Contact Heatmap</option>
+          </select>
+          <button id="btn-mirror">Mirror: Off</button>
+        </div>
+        <div class="row">
+          <select id="palm-orient">
+            <option value="wristToPalm">Wrist → Palm</option>
+            <option value="camera">Camera</option>
+          </select>
+          <label class="switch-row"><span>Contact highlight</span><input type="checkbox" id="contact-toggle" checked /></label>
+        </div>
+      </div>
+    </div>
+
+    <div class="section" data-section="interaction">
+      <h2>Interaction & Camera <button class="sec-toggle">▸</button></h2>
+      <div class="section-body">
+        <div class="row">
+          <button id="btn-cage">Interaction Volume: Off</button>
+          <button id="btn-depth-guides">Depth Guides: Off</button>
+        </div>
+        <div class="row">
+          <button id="btn-camera-lock">Camera Lock: Off</button>
+          <button id="btn-auto-frame">Auto-Framing: Off</button>
+        </div>
+        <div class="row">
+          <button id="btn-lowspec">Low-Spec: Off</button>
+          <button id="btn-sound">Sound: On</button>
+        </div>
+        <div class="row">
+          <button id="cam-overview">Overview</button>
+          <button id="cam-front">Front</button>
+        </div>
+        <div class="row">
+          <button id="cam-top">Top</button>
+          <button id="cam-side">Side</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="section" data-section="actions">
+      <h2>Object Actions <button class="sec-toggle">▸</button></h2>
+      <div class="section-body">
+        <div class="row">
+          <button id="btn-duplicate">Duplicate</button>
+          <button id="btn-freeze">Freeze</button>
+        </div>
+        <div class="row">
+          <button id="btn-impulse">Impulse</button>
+          <button id="btn-explode">Explode</button>
+        </div>
+        <div class="row">
+          <button id="btn-gravity-well">Gravity Well</button>
+          <button id="btn-delete">Delete</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="section" data-section="history">
+      <h2>History <button class="sec-toggle">▸</button></h2>
+      <div class="section-body">
+        <div class="row">
+          <button id="btn-undo">Undo</button>
+          <button id="btn-redo">Redo</button>
+        </div>
+        <div class="row">
+          <button id="btn-reset-scene" class="danger">Reset Scene</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="section" data-section="shortcuts">
+      <h2>Shortcuts <button class="sec-toggle">▸</button></h2>
+      <div class="section-body help">
+        <div><kbd>R</kbd> Reset scene</div>
+        <div><kbd>Space</kbd> Pause / resume physics</div>
+        <div><kbd>C</kbd> Toggle camera lock</div>
+        <div><kbd>G</kbd> Toggle grid / arena bounds</div>
       </div>
     </div>
   </div>
@@ -355,34 +286,59 @@
     import { OrbitControls } from 'https://esm.sh/three@0.160.0/examples/jsm/controls/OrbitControls.js';
     import { GLTFLoader } from 'https://esm.sh/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
     import { OBJLoader } from 'https://esm.sh/three@0.160.0/examples/jsm/loaders/OBJLoader.js';
+    import { mergeGeometries } from 'https://esm.sh/three@0.160.0/examples/jsm/utils/BufferGeometryUtils.js';
     import * as CANNON from 'https://esm.sh/cannon-es@0.20.0';
 
-    const uiPanel = document.getElementById('ui-panel');
-    const panelBackdrop = document.getElementById('panel-backdrop');
-    const btnTogglePanel = document.getElementById('btn-toggle-panel');
-    const btnClosePanel = document.getElementById('btn-close-panel');
+    // ============ utils ============
+    const $ = (id) => document.getElementById(id);
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const dist3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+    const rand = (a, b) => a + Math.random() * (b - a);
 
-    function setPanelOpen(open) {
-      uiPanel.classList.toggle('open', open);
-      panelBackdrop.classList.toggle('open', open);
-    }
-    btnTogglePanel.addEventListener('click', () => setPanelOpen(true));
-    btnClosePanel.addEventListener('click', () => setPanelOpen(false));
-    panelBackdrop.addEventListener('click', () => setPanelOpen(false));
+    // ============ settings ============
+    const settings = {
+      gravity: -9.82,
+      gravityX: 0,
+      gravityZ: 0,
+      paused: false,
+      lowSpec: false,
+      dprCap: 2,
+      shadowMapSize: 1024,
+      useFog: true,
+      handMode: 'stylized',
+      mirror: false,
+      palmOrient: 'wristToPalm',
+      showContact: true,
+      cage: false,
+      depthGuides: false,
+      cameraLock: false,
+      autoFrame: false,
+      soundOn: true,
+      maxInstanced: 64,
+      maxHands: 2
+    };
 
-    const isMobile = () => window.innerWidth <= 768;
-
-    const container = document.getElementById('canvas-container');
+    // ============ renderer / scene / camera ============
+    const container = $('#canvas-container');
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x121216);
-    scene.fog = new THREE.Fog(0x121216, 15, 35);
+    scene.fog = new THREE.Fog(0x121216, 15, 45);
 
-    const camera = new THREE.PerspectiveCamera(48, container.clientWidth / Math.max(1, container.clientHeight), 0.1, 100);
-    camera.position.set(0, 4.5, isMobile() ? 11.5 : 9.5);
+    const camera = new THREE.PerspectiveCamera(50, container.clientWidth / container.clientHeight, 0.1, 200);
+    camera.position.set(0, 4.5, 9.5);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    let renderer = null;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    } catch (err) {
+      const msg = document.createElement('div');
+      msg.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#0f0f12;color:#f4f4f6;font:14px/1.5 system-ui;z-index:999;text-align:center;padding:24px;';
+      msg.textContent = 'WebGL is not available in this browser, so the 3D sandbox cannot start.';
+      document.body.appendChild(msg);
+      throw err;
+    }
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, settings.dprCap));
     renderer.setSize(container.clientWidth, container.clientHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -394,107 +350,133 @@
     controls.enableDamping = true;
     controls.dampingFactor = 0.06;
     controls.maxPolarAngle = Math.PI / 2 - 0.04;
-    controls.minDistance = 3;
-    controls.maxDistance = 24;
-    controls.update();
 
+    // Lighting
     const hemiLight = new THREE.HemisphereLight(0xddeeff, 0x222228, 0.7);
     scene.add(hemiLight);
-
     const dirLight = new THREE.DirectionalLight(0xffffff, 1.5);
     dirLight.position.set(6, 12, 8);
     dirLight.castShadow = true;
-    const shadowSize = isMobile() ? 1024 : 2048;
-    dirLight.shadow.mapSize.width = shadowSize;
-    dirLight.shadow.mapSize.height = shadowSize;
+    dirLight.shadow.mapSize.width = settings.shadowMapSize;
+    dirLight.shadow.mapSize.height = settings.shadowMapSize;
     dirLight.shadow.camera.near = 1;
-    dirLight.shadow.camera.far = 30;
-    const d = 8;
-    dirLight.shadow.camera.left = -d;
-    dirLight.shadow.camera.right = d;
-    dirLight.shadow.camera.top = d;
-    dirLight.shadow.camera.bottom = -d;
+    dirLight.shadow.camera.far = 60;
+    const shadowExtent = 8;
+    dirLight.shadow.camera.left = -shadowExtent;
+    dirLight.shadow.camera.right = shadowExtent;
+    dirLight.shadow.camera.top = shadowExtent;
+    dirLight.shadow.camera.bottom = -shadowExtent;
     dirLight.shadow.bias = -0.0005;
     scene.add(dirLight);
 
-    const world = new CANNON.World({
-      gravity: new CANNON.Vec3(0, -9.82, 0)
+    // Graceful error handling (no blocking alert dialogs)
+    window.addEventListener('error', (e) => {
+      const st = $('#hand-status');
+      if (st) st.textContent = 'Error: ' + (e.message || 'unknown');
     });
+    renderer.domElement.addEventListener('webglcontextlost', () => {
+      const st = $('#hand-status');
+      if (st) st.textContent = 'WebGL context lost. Reload the page to recover.';
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = container.clientWidth / container.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(container.clientWidth, container.clientHeight);
+    });
+
+    // ============ physics world ============
+    const world = new CANNON.World({ gravity: new CANNON.Vec3(0, settings.gravity, 0) });
     world.broadphase = new CANNON.SAPBroadphase(world);
     world.solver.iterations = 10;
-
     const defaultPhysMat = new CANNON.Material('default');
     const handPhysMat = new CANNON.Material('hand');
-    world.addContactMaterial(new CANNON.ContactMaterial(defaultPhysMat, defaultPhysMat, {
-      friction: 0.45,
-      restitution: 0.25
-    }));
-    world.addContactMaterial(new CANNON.ContactMaterial(handPhysMat, defaultPhysMat, {
-      friction: 0.8,
-      restitution: 0.1
-    }));
+    world.addContactMaterial(new CANNON.ContactMaterial(defaultPhysMat, defaultPhysMat, { friction: 0.45, restitution: 0.25 }));
+    world.addContactMaterial(new CANNON.ContactMaterial(handPhysMat, defaultPhysMat, { friction: 0.8, restitution: 0.1 }));
 
+    // Arena bounds
+    const ARENA = { x: 8, z: 8, yMin: 0, yMax: 6 };
+
+    function addStaticWall(x, z, hx, hz, hy) {
+      const b = new CANNON.Body({
+        type: CANNON.Body.STATIC,
+        shape: new CANNON.Box(new CANNON.Vec3(hx, hy, hz)),
+        position: new CANNON.Vec3(x, hy / 2, z)
+      });
+      world.addBody(b);
+    }
+    // floor
+    const groundBody = new CANNON.Body({ type: CANNON.Body.STATIC, shape: new CANNON.Plane(), material: defaultPhysMat });
+    groundBody.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
+    world.addBody(groundBody);
+    // invisible walls + ceiling so objects never tunnel away
+    addStaticWall(-ARENA.x, 0, 0.1, ARENA.z, ARENA.yMax);
+    addStaticWall(ARENA.x, 0, 0.1, ARENA.z, ARENA.yMax);
+    addStaticWall(0, -ARENA.z, ARENA.x, 0.1, ARENA.yMax);
+    addStaticWall(0, ARENA.z, ARENA.x, 0.1, ARENA.yMax);
+    const ceilBody = new CANNON.Body({ type: CANNON.Body.STATIC, shape: new CANNON.Box(new CANNON.Vec3(ARENA.x, 0.1, ARENA.z)), position: new CANNON.Vec3(0, ARENA.yMax + 0.05, 0) });
+    world.addBody(ceilBody);
+
+    // Visual ground + grid
     const groundGeo = new THREE.PlaneGeometry(30, 30);
     const groundMat = new THREE.MeshStandardMaterial({ color: 0x1c1c22, roughness: 0.85, metalness: 0.1 });
     const groundMesh = new THREE.Mesh(groundGeo, groundMat);
     groundMesh.rotation.x = -Math.PI / 2;
     groundMesh.receiveShadow = true;
     scene.add(groundMesh);
-
     const grid = new THREE.GridHelper(30, 30, 0x33333e, 0x24242c);
     grid.position.y = 0.005;
     scene.add(grid);
 
-    const groundBody = new CANNON.Body({
-      type: CANNON.Body.STATIC,
-      shape: new CANNON.Plane(),
-      material: defaultPhysMat
-    });
-    groundBody.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
-    world.addBody(groundBody);
-
-    const dynamicObjects = [];
-    const objCountEl = document.getElementById('hud-obj-count');
-
-    function updateObjCount() {
-      objCountEl.textContent = dynamicObjects.length;
+    // Arena bounds wireframe (toggled with G)
+    const arenaBoundsHelper = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(ARENA.x * 2, ARENA.yMax - ARENA.yMin, ARENA.z * 2)),
+      new THREE.LineBasicMaterial({ color: 0x555566 })
+    );
+    arenaBoundsHelper.position.set(0, (ARENA.yMin + ARENA.yMax) / 2, 0);
+    scene.add(arenaBoundsHelper);
+    let showGrid = true;
+    let showBounds = true;
+    function toggleGridBounds() {
+      showGrid = !showGrid;
+      grid.visible = showGrid;
+      showBounds = !showBounds;
+      arenaBoundsHelper.visible = showBounds;
     }
 
-    function addPhysicsObject(mesh, shape, mass = 1, pos = { x: 0, y: 4, z: 0 }) {
+    // ============ objects ============
+    const dynamicObjects = [];
+    function updateObjCount() {
+      $('#hud-obj-count').textContent = String(dynamicObjects.length);
+    }
+    function addPhysicsObject(mesh, shape, mass, pos) {
       mesh.traverse((child) => {
-        if (child.isMesh) {
-          child.castShadow = true;
-          child.receiveShadow = true;
-        }
+        if (child.isMesh) { child.castShadow = true; child.receiveShadow = true; }
       });
       scene.add(mesh);
-
       const body = new CANNON.Body({
         mass,
         position: new CANNON.Vec3(pos.x, pos.y, pos.z),
-        shape,
         material: defaultPhysMat,
         linearDamping: 0.05,
         angularDamping: 0.05
       });
+      if (Array.isArray(shape)) {
+        for (const s of shape) body.addShape(s.shape, s.offset);
+      } else if (shape) {
+        body.addShape(shape);
+      }
       world.addBody(body);
       dynamicObjects.push({ mesh, body });
       updateObjCount();
       return { mesh, body };
     }
 
+    // Presets
     const palette = [0x0a84ff, 0x30d158, 0xff9f0a, 0xff453a, 0xbf5af2, 0x64d2ff];
-    function randomColor() {
-      return palette[Math.floor(Math.random() * palette.length)];
-    }
-
+    function randomColor() { return palette[Math.floor(Math.random() * palette.length)]; }
     function spawnPreset(type, pos) {
-      const mat = new THREE.MeshStandardMaterial({
-        color: randomColor(),
-        roughness: 0.35,
-        metalness: 0.15
-      });
-
+      const mat = new THREE.MeshStandardMaterial({ color: randomColor(), roughness: 0.35, metalness: 0.15 });
       if (type === 'box') {
         const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 0.9), mat);
         addPhysicsObject(mesh, new CANNON.Box(new CANNON.Vec3(0.45, 0.45, 0.45)), 1, pos);
@@ -510,12 +492,11 @@
       }
     }
 
-    document.getElementById('btn-add-preset').addEventListener('click', () => {
-      const type = document.getElementById('preset-select').value;
-      spawnPreset(type, { x: (Math.random() - 0.5) * 2, y: 5, z: (Math.random() - 0.5) * 1 });
+    $('#btn-add-preset').addEventListener('click', () => {
+      const type = $('#preset-select').value;
+      spawnPreset(type, { x: rand(-1, 1), y: 5, z: rand(-1, 1) });
     });
-
-    document.getElementById('btn-spawn-stack').addEventListener('click', () => {
+    $('#btn-spawn-stack').addEventListener('click', () => {
       const rows = 3;
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < rows - r; c++) {
@@ -526,476 +507,773 @@
       }
     });
 
+    // ============ object actions ============
+    let activeObject = null;
+    function setActiveObject(obj) { activeObject = obj; }
+
+    function cloneShape(shape) {
+      if (!shape) return null;
+      if (shape.type === 'Box') return new CANNON.Box(new CANNON.Vec3(shape.halfExtents.x, shape.halfExtents.y, shape.halfExtents.z));
+      if (shape.type === 'Sphere') return new CANNON.Sphere(shape.radius);
+      if (shape.type === 'Cylinder') return new CANNON.Cylinder(shape.radiusTop, shape.radiusBottom, shape.height, shape.segments);
+      return null;
+    }
+
+    function duplicateObject(entry) {
+      if (!entry) return null;
+      const newMesh = entry.mesh.clone();
+      newMesh.position.copy(entry.mesh.position);
+      const newBody = new CANNON.Body({
+        mass: entry.body.mass,
+        position: entry.body.position.clone(),
+        material: entry.body.material,
+        linearDamping: entry.body.linearDamping,
+        angularDamping: entry.body.angularDamping
+      });
+      const srcShape = (entry.body.shapes && entry.body.shapes[0]) ? entry.body.shapes[0] : null;
+      const cloned = cloneShape(srcShape);
+      if (cloned) newBody.addShape(cloned);
+      world.addBody(newBody);
+      scene.add(newMesh);
+      dynamicObjects.push({ mesh: newMesh, body: newBody });
+      updateObjCount();
+      return { mesh: newMesh, body: newBody };
+    }
+
+    function setFrozen(entry, frozen) {
+      entry.frozen = frozen;
+      if (frozen) {
+        entry.body.type = CANNON.Body.STATIC;
+        entry.body.velocity.set(0, 0, 0);
+        entry.body.angularVelocity.set(0, 0, 0);
+      } else {
+        entry.body.type = CANNON.Body.DYNAMIC;
+      }
+    }
+
+    function applyImpulse(entry, strength) {
+      const v = new CANNON.Vec3(rand(-1, 1) * strength, rand(-1, 1) * strength, rand(-1, 1) * strength);
+      entry.body.velocity.add(v);
+    }
+
+    function explodeObject(entry) {
+      entry.mesh.updateMatrixWorld(true);
+      entry.mesh.traverse((o) => {
+        if (o.isMesh && o.geometry && o.geometry.attributes && o.geometry.attributes.position) {
+          const pos = o.geometry.attributes.position;
+          for (let i = 0; i < pos.count; i++) {
+            const v = new THREE.Vector3().fromBufferAttribute(pos, i);
+            v.addScaledVector(new THREE.Vector3(rand(-0.5, 0.5), rand(-0.5, 0.5), rand(-0.5, 0.5)), 0.4);
+            pos.setXYZ(i, v.x, v.y, v.z);
+          }
+          pos.needsUpdate = true;
+          o.geometry.computeBoundingSphere();
+        }
+      });
+    }
+
+    function gravityWell(x, y, z) {
+      for (const entry of dynamicObjects) {
+        if (entry.frozen) continue;
+        const p = entry.body.position;
+        const dx = x - p.x, dy = y - p.y, dz = z - p.z;
+        const dist = Math.hypot(dx, dy, dz) || 1;
+        entry.body.velocity.add(new CANNON.Vec3((dx / dist) * 2, (dy / dist) * 2, (dz / dist) * 2));
+      }
+    }
+
+    function disposeObject(entry) {
+      entry.mesh.traverse((o) => {
+        if (o.isMesh) {
+          if (o.geometry) o.geometry.dispose();
+          if (o.material) {
+            const mats = Array.isArray(o.material) ? o.material : [o.material];
+            for (const m of mats) {
+              if (m.map) m.map.dispose();
+              if (m.normalMap) m.normalMap.dispose();
+              if (m.roughnessMap) m.roughnessMap.dispose();
+              if (m.metalnessMap) m.metalnessMap.dispose();
+              if (m.aoMap) m.aoMap.dispose();
+              if (m.emissiveMap) m.emissiveMap.dispose();
+              m.dispose();
+            }
+          }
+        }
+      });
+    }
+
+    function removeObject(entry) {
+      if (!entry) return;
+      if (entry.grabTargets) {
+        for (const r of entry.grabTargets) { r.palmGrab = null; r.grabTarget = null; }
+        delete entry.grabTargets;
+      }
+      scene.remove(entry.mesh);
+      world.removeBody(entry.body);
+      const idx = dynamicObjects.indexOf(entry);
+      if (idx >= 0) dynamicObjects.splice(idx, 1);
+      updateObjCount();
+    }
+
+    function readdObject(entry) {
+      if (!entry || dynamicObjects.includes(entry)) return;
+      scene.add(entry.mesh);
+      world.addBody(entry.body);
+      dynamicObjects.push(entry);
+      updateObjCount();
+    }
+
+    // History (undo/redo)
+    const undoStack = [];
+    const redoStack = [];
+    function pushHistory(undoFn, redoFn) {
+      undoStack.push({ undo: undoFn, redo: redoFn });
+      if (undoStack.length > 50) undoStack.shift();
+      redoStack.length = 0;
+    }
+    function undoAction() {
+      const a = undoStack.pop();
+      if (a) { a.undo(); redoStack.push(a); }
+    }
+    function redoAction() {
+      const a = redoStack.pop();
+      if (a) { undoStack.push(a); a.redo(); }
+    }
+    $('#btn-undo').addEventListener('click', undoAction);
+    $('#btn-redo').addEventListener('click', redoAction);
+
+    // ============ gravity control ============
+    function setGravityValue(v) {
+      settings.gravity = v;
+      world.gravity.y = v;
+    }
+    $('#gravity-slider').addEventListener('input', (e) => setGravityValue(parseFloat(e.target.value)));
+    $('#g-std').addEventListener('click', () => { world.gravity.set(0, -9.82, 0); setGravityValue(-9.82); });
+    $('#g-zero').addEventListener('click', () => { world.gravity.set(0, 0, 0); setGravityValue(0); });
+    $('#g-x').addEventListener('click', () => { settings.gravityX = -9.82; world.gravity.set(settings.gravityX, 0, 0); });
+    $('#g-z').addEventListener('click', () => { settings.gravityZ = -9.82; world.gravity.set(0, 0, settings.gravityZ); });
+
+    // ============ pause / step ============
+    function togglePause() {
+      settings.paused = !settings.paused;
+      const btn = $('#btn-pause-physics');
+      if (btn) btn.textContent = settings.paused ? 'Resume Physics' : 'Pause Physics';
+    }
+    $('#btn-pause-physics').addEventListener('click', togglePause);
+    $('#btn-step-physics').addEventListener('click', () => { world.step(1 / 60); });
+
+    // ============ camera presets / lock / low-spec ============
+    function setCameraPreset(preset) {
+      if (preset === 'overview') { camera.position.set(0, 6, 14); controls.target.set(0, 1.5, 0); }
+      else if (preset === 'front') { camera.position.set(0, 3, 14); controls.target.set(0, 1.5, 0); }
+      else if (preset === 'top') { camera.position.set(0, 14, 0.01); controls.target.set(0, 0, 0); }
+      else if (preset === 'side') { camera.position.set(14, 3, 0); controls.target.set(0, 1.5, 0); }
+      controls.update();
+    }
+    $('#cam-overview').addEventListener('click', () => setCameraPreset('overview'));
+    $('#cam-front').addEventListener('click', () => setCameraPreset('front'));
+    $('#cam-top').addEventListener('click', () => setCameraPreset('top'));
+    $('#cam-side').addEventListener('click', () => setCameraPreset('side'));
+
+    function toggleCameraLock() {
+      settings.cameraLock = !settings.cameraLock;
+      controls.enabled = !settings.cameraLock;
+      const btn = $('#btn-camera-lock');
+      if (btn) btn.textContent = 'Camera Lock: ' + (settings.cameraLock ? 'On' : 'Off');
+    }
+    $('#btn-camera-lock').addEventListener('click', toggleCameraLock);
+
+    $('#btn-auto-frame').addEventListener('click', () => {
+      settings.autoFrame = !settings.autoFrame;
+      const btn = $('#btn-auto-frame');
+      if (btn) btn.textContent = 'Auto-Framing: ' + (settings.autoFrame ? 'On' : 'Off');
+    });
+
+    function applyLowSpec() {
+      if (settings.lowSpec) {
+        renderer.setPixelRatio(1);
+        dirLight.shadow.mapSize.width = 512;
+        dirLight.shadow.mapSize.height = 512;
+        scene.fog = null;
+      } else {
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, settings.dprCap));
+        dirLight.shadow.mapSize.width = settings.shadowMapSize;
+        dirLight.shadow.mapSize.height = settings.shadowMapSize;
+        if (settings.useFog) scene.fog = new THREE.Fog(0x121216, 15, 45); else scene.fog = null;
+      }
+    }
+    $('#btn-lowspec').addEventListener('click', () => {
+      settings.lowSpec = !settings.lowSpec;
+      applyLowSpec();
+      const btn = $('#btn-lowspec');
+      if (btn) btn.textContent = 'Low-Spec: ' + (settings.lowSpec ? 'On' : 'Off');
+    });
+
+    // Sound toggle + Web Audio feedback
+    let audioCtx = null;
+    function ensureAudio() {
+      if (!audioCtx) { try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { } }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    }
+    function beep(freq, dur) {
+      if (!settings.soundOn) return;
+      ensureAudio();
+      if (!audioCtx) return;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.frequency.value = freq;
+      osc.type = 'sine';
+      gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + dur);
+    }
+    $('#btn-sound').addEventListener('click', () => {
+      settings.soundOn = !settings.soundOn;
+      const btn = $('#btn-sound');
+      if (btn) btn.textContent = 'Sound: ' + (settings.soundOn ? 'On' : 'Off');
+    });
+
+    // ============ object action buttons ============
+    $('#btn-duplicate').addEventListener('click', () => {
+      if (!activeObject) return;
+      const entry = duplicateObject(activeObject);
+      if (entry) {
+        pushHistory(() => removeObject(entry), () => readdObject(entry));
+        setActiveObject(entry);
+      }
+    });
+    $('#btn-freeze').addEventListener('click', () => {
+      if (!activeObject) return;
+      const frozen = !activeObject.frozen;
+      setFrozen(activeObject, frozen);
+      const btn = $('#btn-freeze');
+      if (btn) btn.textContent = 'Freeze: ' + (frozen ? 'On' : 'Off');
+    });
+    $('#btn-impulse').addEventListener('click', () => {
+      if (!activeObject) return;
+      applyImpulse(activeObject, 5);
+      beep(200, 0.08);
+    });
+    $('#btn-explode').addEventListener('click', () => {
+      if (!activeObject) return;
+      explodeObject(activeObject);
+      beep(120, 0.2);
+    });
+    $('#btn-gravity-well').addEventListener('click', () => {
+      const p = activeObject ? activeObject.body.position : new CANNON.Vec3(0, 2, 0);
+      gravityWell(p.x, p.y, p.z);
+    });
+    $('#btn-delete').addEventListener('click', () => {
+      if (!activeObject) return;
+      const entry = activeObject;
+      removeObject(entry);
+      pushHistory(() => readdObject(entry), () => removeObject(entry));
+      activeObject = null;
+    });
+
+    // ============ reset scene ============
+    function resetScene() {
+      for (const entry of dynamicObjects) {
+        if (entry.grabTargets) {
+          for (const r of entry.grabTargets) { r.palmGrab = null; r.grabTarget = null; }
+          delete entry.grabTargets;
+        }
+        scene.remove(entry.mesh);
+        world.removeBody(entry.body);
+        disposeObject(entry);
+      }
+      dynamicObjects.length = 0;
+      undoStack.length = 0;
+      redoStack.length = 0;
+      updateObjCount();
+      activeObject = null;
+    }
+    $('#btn-reset-scene').addEventListener('click', resetScene);
+
+    // ============ keyboard shortcuts ============
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+        togglePause();
+      } else if (e.key === 'r' || e.key === 'R') {
+        resetScene();
+      } else if (e.key === 'c' || e.key === 'C') {
+        toggleCameraLock();
+      } else if (e.key === 'g' || e.key === 'G') {
+        toggleGridBounds();
+      }
+    });
+
+    // ============ misc UI wiring ============
+    document.querySelectorAll('.section h2 .sec-toggle').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const sec = btn.closest('.section');
+        sec.classList.toggle('collapsed');
+      });
+    });
+    const mirrorBtn = $('#btn-mirror');
+    mirrorBtn.addEventListener('click', () => {
+      settings.mirror = !settings.mirror;
+      mirrorBtn.textContent = 'Mirror: ' + (settings.mirror ? 'On' : 'Off');
+    });
+    $('#hand-mode').addEventListener('change', (e) => { settings.handMode = e.target.value; });
+    $('#palm-orient').addEventListener('change', (e) => { settings.palmOrient = e.target.value; });
+    $('#contact-toggle').addEventListener('change', (e) => { settings.showContact = e.target.checked; });
+    $('#btn-cage').addEventListener('click', () => {
+      settings.cage = !settings.cage;
+      const btn = $('#btn-cage');
+      if (btn) btn.textContent = 'Interaction Volume: ' + (settings.cage ? 'On' : 'Off');
+    });
+    $('#btn-depth-guides').addEventListener('click', () => {
+      settings.depthGuides = !settings.depthGuides;
+      const btn = $('#btn-depth-guides');
+      if (btn) btn.textContent = 'Depth Guides: ' + (settings.depthGuides ? 'On' : 'Off');
+    });
+
+    // Model import (.glb, .gltf, .obj)
     const gltfLoader = new GLTFLoader();
     const objLoader = new OBJLoader();
-    const importStatus = document.getElementById('import-status');
+    const fileImport = $('#file-import');
+    const importStatus = $('#import-status');
+    const importProgress = $('#import-progress');
 
-    document.getElementById('file-import').addEventListener('change', (e) => {
+    fileImport.addEventListener('change', (e) => {
       const file = e.target.files[0];
       if (!file) return;
       const url = URL.createObjectURL(file);
       const ext = file.name.split('.').pop().toLowerCase();
       importStatus.textContent = `Loading ${file.name}...`;
 
-      const onModelLoaded = (object) => {
-        const box = new THREE.Box3().setFromObject(object);
+      const onModelLoaded = (mesh) => {
+        const box = new THREE.Box3().setFromObject(mesh);
         const size = box.getSize(new THREE.Vector3());
         const center = box.getCenter(new THREE.Vector3());
         const maxDim = Math.max(size.x, size.y, size.z) || 1;
-        const scale = 1.6 / maxDim;
+        const scale = 1.2 / maxDim;
+        mesh.scale.setScalar(scale);
+        mesh.position.sub(center.multiplyScalar(scale));
+        mesh.position.y += 0.8;
 
         const wrapper = new THREE.Group();
-        object.position.sub(center);
-        object.scale.setScalar(scale);
-        object.position.multiplyScalar(scale);
-        wrapper.add(object);
+        wrapper.add(mesh);
 
-        const halfExtents = new CANNON.Vec3(
-          Math.max(0.1, (size.x * scale) / 2),
-          Math.max(0.1, (size.y * scale) / 2),
-          Math.max(0.1, (size.z * scale) / 2)
-        );
-        addPhysicsObject(wrapper, new CANNON.Box(halfExtents), 1.5, { x: 0, y: 5, z: 0 });
-        importStatus.textContent = `Loaded: ${file.name}`;
-        URL.revokeObjectURL(url);
-      };
+        const hs = size.clone().multiplyScalar(scale * 0.5);
+        hs.x = Math.max(hs.x, 0.2);
+        hs.y = Math.max(hs.y, 0.2);
+        hs.z = Math.max(hs.z, 0.2);
+        const shape = new CANNON.Box(new CANNON.Vec3(hs.x, hs.y, hs.z));
+        const entry = addPhysicsObject(wrapper, shape, 1.5, { x: 0, y: 4, z: 0 });
+        pushHistory(() => removeObject(entry), () => readdObject(entry));
+        setActiveObject(entry);
 
-      const onModelError = (err) => {
-        console.error(err);
-        importStatus.textContent = 'Error loading 3D model file.';
+        importStatus.textContent = `Successfully loaded ${file.name}`;
+        importProgress.textContent = '';
         URL.revokeObjectURL(url);
+        fileImport.value = '';
       };
 
       if (ext === 'glb' || ext === 'gltf') {
-        gltfLoader.load(url, (gltf) => onModelLoaded(gltf.scene), undefined, onModelError);
+        gltfLoader.load(url, (gltf) => {
+          onModelLoaded(gltf.scene);
+        }, (xhr) => {
+          if (xhr.total) {
+            const pct = Math.round((xhr.loaded / xhr.total) * 100);
+            importProgress.textContent = `Loading: ${pct}%`;
+          }
+        }, (err) => {
+          importStatus.textContent = `Failed to load model: ${err.message || err}`;
+          URL.revokeObjectURL(url);
+        });
       } else if (ext === 'obj') {
-        objLoader.load(url, (obj) => onModelLoaded(obj), undefined, onModelError);
+        objLoader.load(url, (obj) => {
+          onModelLoaded(obj);
+        }, (xhr) => {
+          if (xhr.total) {
+            const pct = Math.round((xhr.loaded / xhr.total) * 100);
+            importProgress.textContent = `Loading: ${pct}%`;
+          }
+        }, (err) => {
+          importStatus.textContent = `Failed to load OBJ: ${err.message || err}`;
+          URL.revokeObjectURL(url);
+        });
       } else {
-        importStatus.textContent = 'Unsupported format. Use .glb, .gltf, or .obj.';
+        importStatus.textContent = 'Unsupported file format. Use .glb, .gltf, or .obj';
         URL.revokeObjectURL(url);
       }
-      e.target.value = '';
     });
 
-    const videoEl = document.getElementById('video-preview');
-    const scanCanvas = document.getElementById('scan-canvas');
+    // ============ white-background scanner ============
+    const scanCanvas = $('#scan-canvas');
     const scanCtx = scanCanvas.getContext('2d', { willReadFrequently: true });
+    let bgLumaThreshold = 220;
 
-    document.getElementById('btn-scan').addEventListener('click', () => {
-      if (!videoEl.srcObject) {
-        alert('Please start the camera first.');
+    $('#btn-scan-calibrate').addEventListener('click', () => {
+      const videoEl = $('#video-preview');
+      if (!videoEl || videoEl.readyState !== videoEl.HAVE_ENOUGH_DATA) {
+        $('#scan-status').textContent = 'Camera not ready for calibration.';
         return;
       }
-      const w = 128, h = 96;
+      scanCanvas.width = videoEl.videoWidth || 640;
+      scanCanvas.height = videoEl.videoHeight || 480;
+      scanCtx.drawImage(videoEl, 0, 0, scanCanvas.width, scanCanvas.height);
+      const imgData = scanCtx.getImageData(0, 0, scanCanvas.width, scanCanvas.height).data;
+      let sum = 0, count = 0;
+      for (let i = 0; i < imgData.length; i += 40) {
+        sum += (imgData[i] + imgData[i+1] + imgData[i+2]) / 3;
+        count++;
+      }
+      bgLumaThreshold = Math.max(150, Math.min(245, (sum / count) - 15));
+      $('#scan-status').textContent = `Background calibrated. Threshold set to ~${Math.round(bgLumaThreshold)}`;
+      beep(600, 0.05);
+    });
+
+    $('#btn-scan').addEventListener('click', () => {
+      const videoEl = $('#video-preview');
+      if (!videoEl || videoEl.readyState !== videoEl.HAVE_ENOUGH_DATA) {
+        $('#scan-status').textContent = 'Start camera first to scan!';
+        return;
+      }
+      const w = videoEl.videoWidth || 640;
+      const h = videoEl.videoHeight || 480;
       scanCanvas.width = w;
       scanCanvas.height = h;
       scanCtx.drawImage(videoEl, 0, 0, w, h);
       const imgData = scanCtx.getImageData(0, 0, w, h).data;
 
       let minX = w, maxX = 0, minY = h, maxY = 0;
-      const points = [];
-      const step = 3;
-      for (let y = 0; y < h; y += step) {
-        for (let x = 0; x < w; x += step) {
-          const i = (y * w + x) * 4;
-          const r = imgData[i], g = imgData[i + 1], b = imgData[i + 2];
-          if (r < 185 || g < 185 || b < 185) {
+      let countFg = 0;
+      for (let y = 0; y < h; y += 4) {
+        for (let x = 0; x < w; x += 4) {
+          const idx = (y * w + x) * 4;
+          const luma = (imgData[idx] * 0.299 + imgData[idx+1] * 0.587 + imgData[idx+2] * 0.114);
+          if (luma < bgLumaThreshold) {
             if (x < minX) minX = x;
             if (x > maxX) maxX = x;
             if (y < minY) minY = y;
             if (y > maxY) maxY = y;
-            points.push({ x, y, r, g, b });
+            countFg++;
           }
         }
       }
 
-      if (points.length < 8) {
-        alert('No object detected against white background.');
+      if (countFg < 100 || maxX <= minX || maxY <= minY) {
+        $('#scan-status').textContent = 'No object detected against white background. Try adjusting lighting or calibrating.';
+        beep(150, 0.15);
         return;
       }
 
-      const scale = 0.025;
-      const boxGeo = new THREE.BoxGeometry(step * scale, step * scale, 0.35);
-      const mat = new THREE.MeshStandardMaterial({ roughness: 0.5 });
-      const instanced = new THREE.InstancedMesh(boxGeo, mat, points.length);
+      const boxW = (maxX - minX) / w * 2.5;
+      const boxH = (maxY - minY) / h * 2.5;
+      const mat = new THREE.MeshStandardMaterial({ color: randomColor(), roughness: 0.3, metalness: 0.2 });
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(Math.max(0.4, boxW), Math.max(0.4, boxH), 0.5), mat);
+      const shape = new CANNON.Box(new CANNON.Vec3(Math.max(0.2, boxW/2), Math.max(0.2, boxH/2), 0.25));
+      const entry = addPhysicsObject(mesh, shape, 1.2, { x: 0, y: 4, z: 0 });
+      pushHistory(() => removeObject(entry), () => readdObject(entry));
+      setActiveObject(entry);
 
-      const cx = (minX + maxX) / 2;
-      const cy = (minY + maxY) / 2;
-      const dummy = new THREE.Object3D();
-      const color = new THREE.Color();
-
-      points.forEach((p, idx) => {
-        dummy.position.set((p.x - cx) * scale, -(p.y - cy) * scale, 0);
-        dummy.updateMatrix();
-        instanced.setMatrixAt(idx, dummy.matrix);
-        color.setRGB(p.r / 255, p.g / 255, p.b / 255);
-        instanced.setColorAt(idx, color);
-      });
-      instanced.instanceMatrix.needsUpdate = true;
-      if (instanced.instanceColor) instanced.instanceColor.needsUpdate = true;
-
-      const bw = Math.max(0.2, (maxX - minX) * scale);
-      const bh = Math.max(0.2, (maxY - minY) * scale);
-      addPhysicsObject(instanced, new CANNON.Box(new CANNON.Vec3(bw / 2, bh / 2, 0.175)), 1.2, { x: 0, y: 5, z: 0 });
+      $('#scan-status').textContent = `Scanned successfully! Spawned 3D object (${Math.round(boxW*100)}x${Math.round(boxH*100)}cm).`;
+      beep(800, 0.1);
     });
 
-    const HAND_CONNECTIONS = [
-      [0,1],[1,2],[2,3],[3,4],
-      [0,5],[5,6],[6,7],[7,8],
-      [5,9],[9,10],[10,11],[11,12],
-      [9,13],[13,14],[14,15],[15,16],
-      [13,17],[17,18],[18,19],[19,20],
-      [0,17]
-    ];
+    // ============ articulated 3D hand rig & physics ============
+    const handVisuals = [];
 
-    const handJoints = [];
-    const handLines = [];
-    const grabState = [
-      { body: null, pinchPoint: new THREE.Vector3(), lastPos: new THREE.Vector3(), velocity: new THREE.Vector3() },
-      { body: null, pinchPoint: new THREE.Vector3(), lastPos: new THREE.Vector3(), velocity: new THREE.Vector3() }
-    ];
+    function createHandRig() {
+      const group = new THREE.Group();
+      const jointMeshes = [];
 
-    const jointGeo = new THREE.SphereGeometry(0.065, 14, 14);
-    const lineMat = new THREE.LineBasicMaterial({ color: 0x64d2ff, transparent: true, opacity: 0.75 });
+      const matSolid = new THREE.MeshStandardMaterial({ color: 0xffd1b3, roughness: 0.5, metalness: 0.1 });
+      const palmMesh = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.8, 0.3), matSolid);
+      group.add(palmMesh);
 
-    for (let h = 0; h < 2; h++) {
-      const jointMat = new THREE.MeshStandardMaterial({
-        color: 0x0a84ff,
-        emissive: 0x002b5c,
-        roughness: 0.3
-      });
-
-      const joints = [];
       for (let i = 0; i < 21; i++) {
-        const mesh = new THREE.Mesh(jointGeo, jointMat);
-        mesh.visible = false;
-        mesh.castShadow = true;
-        scene.add(mesh);
-
-        const body = new CANNON.Body({
-          type: CANNON.Body.KINEMATIC,
-          shape: new CANNON.Sphere(0.075),
-          material: handPhysMat,
-          collisionResponse: true
-        });
-        body.position.set(0, -100, 0);
-        world.addBody(body);
-
-        joints.push({ mesh, body, wasVisible: false });
+        const jm = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 12), matSolid);
+        jm.castShadow = true;
+        group.add(jm);
+        jointMeshes.push(jm);
       }
-      handJoints.push(joints);
 
-      const linePositions = new Float32Array(HAND_CONNECTIONS.length * 2 * 3);
-      const lineGeo = new THREE.BufferGeometry();
-      lineGeo.setAttribute('position', new THREE.BufferAttribute(linePositions, 3));
-      const lines = new THREE.LineSegments(lineGeo, lineMat);
-      lines.visible = false;
-      lines.frustumCulled = false;
-      scene.add(lines);
-      handLines.push(lines);
-    }
-
-    const hands = typeof window.Hands === 'function'
-      ? new window.Hands({
-          locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
-        })
-      : null;
-
-    if (hands) {
-      hands.setOptions({
-        maxNumHands: 2,
-        modelComplexity: isMobile() ? 0 : 1,
-        minDetectionConfidence: 0.6,
-        minTrackingConfidence: 0.6
+      const handBody = new CANNON.Body({
+        mass: 0,
+        type: CANNON.Body.KINEMATIC,
+        material: handPhysMat
       });
-    }
-
-    function clampVel(v, max = 18) {
-      return Math.max(-max, Math.min(max, v));
-    }
-
-    function releaseGrab(hIdx) {
-      const g = grabState[hIdx];
-      if (g.body) {
-        g.body.velocity.set(
-          clampVel(g.velocity.x, 20),
-          clampVel(g.velocity.y, 20),
-          clampVel(g.velocity.z, 20)
-        );
-        g.body = null;
+      handBody.addShape(new CANNON.Box(new CANNON.Vec3(0.35, 0.4, 0.15)));
+      const tipIndices = [4, 8, 12, 16, 20];
+      for (const ti of tipIndices) {
+        handBody.addShape(new CANNON.Sphere(0.08));
       }
+      world.addBody(handBody);
+      scene.add(group);
+
+      return { group, jointMeshes, palmMesh, body: handBody, smoothedLandmarks: [] };
     }
 
-    let lastResultsTime = performance.now();
-
-    if (hands) {
-      hands.onResults((results) => {
-        const now = performance.now();
-        const dt = Math.max(0.008, Math.min(0.1, (now - lastResultsTime) / 1000));
-        lastResultsTime = now;
-
-        const camDot = document.getElementById('cam-dot');
-        const hudCamText = document.getElementById('hud-cam-text');
-        const detectedCount = results.multiHandLandmarks ? results.multiHandLandmarks.length : 0;
-
-        for (let h = detectedCount; h < 2; h++) {
-          handLines[h].visible = false;
-          releaseGrab(h);
-          handJoints[h].forEach((j) => {
-            j.mesh.visible = false;
-            j.wasVisible = false;
-            j.body.position.set(0, -100, 0);
-            j.body.velocity.set(0, 0, 0);
-          });
-        }
-
-        if (detectedCount > 0) {
-          let anyPinching = false;
-
-          results.multiHandLandmarks.forEach((landmarks, hIdx) => {
-            if (hIdx >= 2) return;
-
-            const joints = handJoints[hIdx];
-            landmarks.forEach((lm, jIdx) => {
-              const joint = joints[jIdx];
-              const x = (0.5 - lm.x) * 8;
-              const y = (1 - lm.y) * 5 + 0.2;
-              const z = -lm.z * 5;
-
-              if (joint.wasVisible) {
-                joint.body.velocity.set(
-                  clampVel((x - joint.body.position.x) / dt),
-                  clampVel((y - joint.body.position.y) / dt),
-                  clampVel((z - joint.body.position.z) / dt)
-                );
-              } else {
-                joint.body.velocity.set(0, 0, 0);
-              }
-
-              joint.mesh.visible = true;
-              joint.wasVisible = true;
-              joint.mesh.position.set(x, y, z);
-              joint.body.position.set(x, y, z);
-            });
-
-            const lines = handLines[hIdx];
-            const posAttr = lines.geometry.getAttribute('position');
-            for (let i = 0; i < HAND_CONNECTIONS.length; i++) {
-              const [a, b] = HAND_CONNECTIONS[i];
-              const pa = joints[a].mesh.position;
-              const pb = joints[b].mesh.position;
-              posAttr.setXYZ(i * 2, pa.x, pa.y, pa.z);
-              posAttr.setXYZ(i * 2 + 1, pb.x, pb.y, pb.z);
-            }
-            posAttr.needsUpdate = true;
-            lines.visible = true;
-
-            const thumbPos = joints[4].mesh.position;
-            const indexPos = joints[8].mesh.position;
-            const pinchDist = thumbPos.distanceTo(indexPos);
-            const isPinching = pinchDist < 0.45;
-            const g = grabState[hIdx];
-
-            if (isPinching) {
-              anyPinching = true;
-              g.pinchPoint.lerpVectors(thumbPos, indexPos, 0.5);
-
-              if (!g.body) {
-                let closest = null;
-                let minDist = 1.25;
-                for (const obj of dynamicObjects) {
-                  const dist = g.pinchPoint.distanceTo(obj.mesh.position);
-                  if (dist < minDist) {
-                    minDist = dist;
-                    closest = obj.body;
-                  }
-                }
-                if (closest) {
-                  g.body = closest;
-                  g.lastPos.copy(g.pinchPoint);
-                  g.velocity.set(0, 0, 0);
-                }
-              } else {
-                g.velocity.set(
-                  (g.pinchPoint.x - g.lastPos.x) / dt,
-                  (g.pinchPoint.y - g.lastPos.y) / dt,
-                  (g.pinchPoint.z - g.lastPos.z) / dt
-                );
-                g.lastPos.copy(g.pinchPoint);
-
-                g.body.velocity.set(
-                  clampVel((g.pinchPoint.x - g.body.position.x) * 18, 25),
-                  clampVel((g.pinchPoint.y - g.body.position.y) * 18, 25),
-                  clampVel((g.pinchPoint.z - g.body.position.z) * 18, 25)
-                );
-                g.body.angularVelocity.scale(0.85, g.body.angularVelocity);
-              }
-            } else {
-              releaseGrab(hIdx);
-            }
-          });
-
-          camDot.className = anyPinching ? 'dot pinch' : 'dot active';
-          hudCamText.textContent = anyPinching
-            ? 'Hand Tracking: Pinching'
-            : `Hand Tracking: Active (${detectedCount})`;
-        } else {
-          camDot.className = 'dot';
-          hudCamText.textContent = 'Hand Tracking: Searching...';
-        }
-      });
+    for (let i = 0; i < settings.maxHands; i++) {
+      handVisuals.push(createHandRig());
     }
 
-    let frameLoopActive = false;
-    const btnCam = document.getElementById('btn-toggle-cam');
-    const handStatus = document.getElementById('hand-status');
+    const cageGeo = new THREE.BoxGeometry(ARENA.x * 1.5, ARENA.yMax, ARENA.z * 1.5);
+    const cageHelper = new THREE.LineSegments(new THREE.EdgesGeometry(cageGeo), new THREE.LineBasicMaterial({ color: 0x0a84ff, transparent: true, opacity: 0.3 }));
+    cageHelper.position.set(0, ARENA.yMax / 2, 0);
+    cageHelper.visible = false;
+    scene.add(cageHelper);
 
-    function showCameraError(msg) {
-      handStatus.textContent = msg;
-      alert(msg);
+    const depthGuidesGroup = new THREE.Group();
+    depthGuidesGroup.visible = false;
+    for (let x = -4; x <= 4; x += 2) {
+      const lineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x, 0, -4), new THREE.Vector3(x, ARENA.yMax, -4)]);
+      depthGuidesGroup.add(new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0x30d158, transparent: true, opacity: 0.25 })));
     }
+    scene.add(depthGuidesGroup);
 
-    async function requestCameraStream() {
-      const w = isMobile() ? 480 : 640;
-      const h = isMobile() ? 360 : 480;
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        throw new Error('Camera API is not supported in this browser or requires HTTPS.');
+    const tetherGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+    const tetherLine = new THREE.Line(tetherGeo, new THREE.LineBasicMaterial({ color: 0xff9f0a }));
+    tetherLine.visible = false;
+    scene.add(tetherLine);
+
+    // ============ mediapipe hands integration ============
+    let cameraInstance = null;
+    const btnCam = $('#btn-toggle-cam');
+    const camDot = $('#cam-dot');
+    const hudCamText = $('#hud-cam-text');
+    let isTrackingActive = false;
+    let inFlight = false;
+
+    const hands = new Hands({
+      locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+    });
+    hands.setOptions({
+      maxNumHands: settings.maxHands,
+      modelComplexity: 1,
+      minDetectionConfidence: 0.65,
+      minTrackingConfidence: 0.65
+    });
+
+    let grabbedObject = null;
+
+    hands.onResults((results) => {
+      inFlight = false;
+      const landmarksList = results.multiHandLandmarks || [];
+      const handednesses = results.multiHandedness || [];
+
+      $('#hud-gestures').textContent = landmarksList.length > 0 ? `${landmarksList.length} Hand(s)` : '—';
+      if (landmarksList.length > 0) {
+        camDot.classList.add('active');
+        hudCamText.textContent = 'Hand Tracking: Active';
+        handStatus.textContent = `Tracking ${landmarksList.length} hand(s) successfully.`;
+      } else {
+        camDot.classList.remove('active');
+        hudCamText.textContent = 'Hand Tracking: Searching';
+        handStatus.textContent = 'No hands detected. Position hands in camera view.';
       }
-      try {
-        return await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: 'user' }, width: { ideal: w }, height: { ideal: h } },
-          audio: false
-        });
-      } catch (_) {
-        return await navigator.mediaDevices.getUserMedia({
-          video: true,
-          audio: false
-        });
-      }
-    }
 
-    function startFrameLoop() {
-      frameLoopActive = true;
-      const tick = async () => {
-        if (!frameLoopActive || !videoEl.srcObject) return;
-        if (hands && videoEl.readyState >= 2) {
-          try {
-            await hands.send({ image: videoEl });
-          } catch (err) {
-            console.warn('Hand tracking frame error:', err);
+      for (let hIdx = 0; hIdx < settings.maxHands; hIdx++) {
+        const rig = handVisuals[hIdx];
+        if (hIdx < landmarksList.length) {
+          rig.group.visible = true;
+          const rawLM = landmarksList[hIdx];
+
+          if (rig.smoothedLandmarks.length !== 21) {
+            rig.smoothedLandmarks = rawLM.map(pt => ({ x: pt.x, y: pt.y, z: pt.z }));
           }
-        }
-        if (frameLoopActive) {
-          requestAnimationFrame(tick);
-        }
-      };
-      requestAnimationFrame(tick);
-    }
 
-    function stopCameraStream() {
-      frameLoopActive = false;
-      if (videoEl.srcObject) {
-        videoEl.srcObject.getTracks().forEach((track) => track.stop());
-        videoEl.srcObject = null;
+          const alpha = 0.45;
+          for (let i = 0; i < 21; i++) {
+            rig.smoothedLandmarks[i].x = lerp(rig.smoothedLandmarks[i].x, rawLM[i].x, alpha);
+            rig.smoothedLandmarks[i].y = lerp(rig.smoothedLandmarks[i].y, rawLM[i].y, alpha);
+            rig.smoothedLandmarks[i].z = lerp(rig.smoothedLandmarks[i].z, rawLM[i].z, alpha);
+          }
+
+          const worldPts = rig.smoothedLandmarks.map(pt => {
+            let px = (settings.mirror ? pt.x : (1 - pt.x) - 0.5) * 6;
+            let py = (1 - pt.y) * 4.5 + 0.5;
+            let pz = (pt.z || 0) * -3;
+            return new THREE.Vector3(px, py, pz);
+          });
+
+          for (let i = 0; i < 21; i++) {
+            rig.jointMeshes[i].position.copy(worldPts[i]);
+          }
+          const wrist = worldPts[0];
+          rig.palmMesh.position.copy(wrist);
+          rig.body.position.set(wrist.x, wrist.y, wrist.z);
+          rig.body.velocity.set(
+            (wrist.x - (rig.prevWristX || wrist.x)) * 60,
+            (wrist.y - (rig.prevWristY || wrist.y)) * 60,
+            (wrist.z - (rig.prevWristZ || wrist.z)) * 60
+          );
+          rig.prevWristX = wrist.x;
+          rig.prevWristY = wrist.y;
+          rig.prevWristZ = wrist.z;
+
+          const thumbTip = worldPts[4];
+          const indexTip = worldPts[8];
+          const pinchDist = dist3(thumbTip, indexTip);
+          const pinchHUD = $('#hud-pinch');
+          if (pinchDist < 0.22) {
+            if (pinchHUD) pinchHUD.textContent = 'Pinching';
+            tetherLine.geometry.setFromPoints([thumbTip, indexTip]);
+            tetherLine.visible = true;
+
+            if (!grabbedObject && dynamicObjects.length > 0) {
+              let nearest = null;
+              let minDist = 0.6;
+              const midPoint = new THREE.Vector3().addVectors(thumbTip, indexTip).multiplyScalar(0.5);
+              for (const entry of dynamicObjects) {
+                const d = dist3(entry.mesh.position, midPoint);
+                if (d < minDist) {
+                  minDist = d;
+                  nearest = entry;
+                }
+              }
+              if (nearest) {
+                grabbedObject = nearest;
+                grabbedObject.body.type = CANNON.Body.KINEMATIC;
+                beep(440, 0.08);
+              }
+            }
+          } else if (pinchDist > 0.32) {
+            if (pinchHUD) pinchHUD.textContent = 'Open';
+            tetherLine.visible = false;
+
+            if (grabbedObject) {
+              grabbedObject.body.type = CANNON.Body.DYNAMIC;
+              grabbedObject.body.velocity.set(rig.body.velocity.x * 1.5, Math.max(0, rig.body.velocity.y * 1.2), rig.body.velocity.z * 1.5);
+              grabbedObject = null;
+              beep(300, 0.08);
+            }
+          }
+
+          if (grabbedObject) {
+            const midPoint = new THREE.Vector3().addVectors(thumbTip, indexTip).multiplyScalar(0.5);
+            grabbedObject.body.position.set(midPoint.x, midPoint.y, midPoint.z);
+            grabbedObject.mesh.position.copy(midPoint);
+            grabbedObject.mesh.quaternion.copy(grabbedObject.body.quaternion);
+          }
+
+        } else {
+          rig.group.visible = false;
+        }
       }
-      for (let h = 0; h < 2; h++) {
-        releaseGrab(h);
-        handLines[h].visible = false;
-        handJoints[h].forEach((j) => {
-          j.mesh.visible = false;
-          j.wasVisible = false;
-          j.body.position.set(0, -100, 0);
-        });
-      }
-      btnCam.textContent = 'Start Camera';
-      handStatus.textContent = 'Camera: Off';
-      document.getElementById('cam-dot').className = 'dot';
-      document.getElementById('hud-cam-text').textContent = 'Hand Tracking: Off';
-    }
+
+      cageHelper.visible = settings.cage;
+      depthGuidesGroup.visible = settings.depthGuides;
+    });
 
     btnCam.addEventListener('click', async () => {
-      if (frameLoopActive || videoEl.srcObject) {
-        stopCameraStream();
-        return;
-      }
-      handStatus.textContent = 'Starting camera...';
-      try {
-        const stream = await requestCameraStream();
-        videoEl.srcObject = stream;
-        await videoEl.play();
-        btnCam.textContent = 'Stop Camera';
-        handStatus.textContent = hands
-          ? 'Camera: Active (Tracking)'
-          : 'Camera: Active (MediaPipe unavailable)';
-        startFrameLoop();
-      } catch (err) {
-        console.error(err);
-        stopCameraStream();
-        const isContentScheme = window.location.protocol === 'content:';
-        const isNotAllowed = err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError');
-        if (isContentScheme) {
-          showCameraError('Opened via content:// — open via https:// (e.g. GitHub Pages) or localhost.');
-        } else if (isNotAllowed) {
-          showCameraError('Camera permission denied. Allow camera access in browser/device settings.');
-        } else {
-          showCameraError('Failed to start camera: ' + (err && err.message ? err.message : 'unavailable'));
+      const videoEl = $('#video-preview');
+      if (!isTrackingActive) {
+        try {
+          const deviceId = $('#device-select').value;
+          const constraints = {
+            video: {
+              deviceId: deviceId ? { exact: deviceId } : undefined,
+              width: { ideal: 640 },
+              height: { ideal: 480 }
+            }
+          };
+          const stream = await navigator.mediaDevices.getUserMedia(constraints);
+          videoEl.srcObject = stream;
+          await videoEl.play();
+
+          cameraInstance = new Camera(videoEl, {
+            onFrame: async () => {
+              if (inFlight) return;
+              inFlight = true;
+              await hands.send({ image: videoEl });
+            },
+            width: 640,
+            height: 480
+          });
+          cameraInstance.start();
+          isTrackingActive = true;
+          btnCam.textContent = 'Stop Camera';
+          btnCam.classList.remove('primary');
+          btnCam.classList.add('danger');
+          handStatus.textContent = 'Camera started. Initializing MediaPipe hand tracking...';
+        } catch (err) {
+          handStatus.textContent = `Camera access error: ${err.message || err}`;
+          camDot.classList.remove('active');
+          hudCamText.textContent = 'Hand Tracking: Error';
         }
+      } else {
+        if (videoEl && videoEl.srcObject) {
+          const tracks = videoEl.srcObject.getTracks();
+          for (const t of tracks) t.stop();
+          videoEl.srcObject = null;
+        }
+        if (cameraInstance) {
+          try { cameraInstance.stop(); } catch(e){}
+          cameraInstance = null;
+        }
+        isTrackingActive = false;
+        btnCam.textContent = 'Start Camera';
+        btnCam.classList.remove('danger');
+        btnCam.classList.add('primary');
+        camDot.classList.remove('active');
+        hudCamText.textContent = 'Hand Tracking: Off';
+        handStatus.textContent = 'Camera is off. Start to interact with hands.';
+        for (const rig of handVisuals) rig.group.visible = false;
+        tetherLine.visible = false;
       }
     });
 
-    document.getElementById('btn-reset').addEventListener('click', () => {
-      releaseGrab(0);
-      releaseGrab(1);
-      dynamicObjects.forEach(({ mesh, body }) => {
-        scene.remove(mesh);
-        world.removeBody(body);
-      });
-      dynamicObjects.length = 0;
-      updateObjCount();
-    });
-
-    const gravitySlider = document.getElementById('gravity-slider');
-    const gravityVal = document.getElementById('gravity-val');
-    gravitySlider.addEventListener('input', (e) => {
-      const val = parseFloat(e.target.value);
-      world.gravity.y = val;
-      gravityVal.textContent = val.toFixed(1);
-    });
-
-    function handleResize() {
-      const w = container.clientWidth;
-      const h = Math.max(1, container.clientHeight);
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
+    if (navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) {
+      navigator.mediaDevices.enumerateDevices().then((devices) => {
+        const select = $('#device-select');
+        select.innerHTML = '<option value="">Default Camera</option>';
+        for (const d of devices) {
+          if (d.kind === 'videoinput') {
+            const opt = document.createElement('option');
+            opt.value = d.deviceId;
+            opt.textContent = d.label || `Camera ${select.options.length}`;
+            select.appendChild(opt);
+          }
+        }
+      }).catch(() => {});
     }
 
-    if (typeof ResizeObserver !== 'undefined') {
-      new ResizeObserver(handleResize).observe(container);
-    }
-    window.addEventListener('resize', handleResize);
-
+    // ============ animation loop ============
     const clock = new THREE.Clock();
     let frameCount = 0;
     let lastFpsUpdate = 0;
-    const hudFps = document.getElementById('hud-fps');
+    const hudFps = $('#hud-fps');
 
     function animate() {
       requestAnimationFrame(animate);
-      const dt = Math.min(clock.getDelta(), 0.05);
-      world.step(1 / 60, dt, 3);
+      const dt = clock.getDelta();
+      const now = performance.now();
 
       frameCount++;
-      const now = clock.getElapsedTime();
-      if (now - lastFpsUpdate >= 0.5) {
-        hudFps.textContent = Math.round(frameCount / (now - lastFpsUpdate));
+      if (now - lastFpsUpdate >= 500) {
+        const fps = Math.round((frameCount * 1000) / (now - lastFpsUpdate));
+        if (hudFps) hudFps.textContent = String(fps);
         frameCount = 0;
         lastFpsUpdate = now;
       }
 
-      for (const { mesh, body } of dynamicObjects) {
-        mesh.position.copy(body.position);
-        mesh.quaternion.copy(body.quaternion);
+      if (!settings.paused) {
+        world.step(1 / 60, dt, 3);
+      }
+
+      for (const entry of dynamicObjects) {
+        entry.mesh.position.copy(entry.body.position);
+        entry.mesh.quaternion.copy(entry.body.quaternion);
+
+        if (entry.body.position.y < -5 || Math.abs(entry.body.position.x) > 15 || Math.abs(entry.body.position.z) > 15) {
+          entry.body.position.set(rand(-1, 1), 5, rand(-1, 1));
+          entry.body.velocity.set(0, 0, 0);
+          entry.body.angularVelocity.set(0, 0, 0);
+        }
+      }
+
+      if (settings.autoFrame && dynamicObjects.length > 0) {
+        const targetPos = dynamicObjects[0].mesh.position;
+        controls.target.lerp(targetPos, 0.05);
       }
 
       controls.update();
