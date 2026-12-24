@@ -882,16 +882,17 @@
         setObjectEmissive(activeObject, 0x000000, 0);
       }
       activeObject = entry;
+      const selEl = $('#hud-selected');
       if (activeObject) {
         setObjectEmissive(activeObject, 0x0a84ff, 0.25);
-        $('#hud-selected').textContent = activeObject.label || `#${activeObject.id}`;
+        if (selEl) selEl.textContent = activeObject.label || `#${activeObject.id}`;
         const fbtn = $('#btn-freeze');
         if (fbtn) {
           fbtn.textContent = 'Freeze: ' + (activeObject.frozen ? 'On' : 'Off');
           fbtn.classList.toggle('toggled', !!activeObject.frozen);
         }
       } else {
-        $('#hud-selected').textContent = 'None';
+        if (selEl) selEl.textContent = 'None';
         const fbtn = $('#btn-freeze');
         if (fbtn) { fbtn.textContent = 'Freeze: Off'; fbtn.classList.remove('toggled'); }
       }
