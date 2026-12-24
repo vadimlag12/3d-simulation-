@@ -510,7 +510,6 @@
     const dist3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
     const rand = (a, b) => a + Math.random() * (b - a);
 
-    // One Euro Filter for smooth, low-latency landmark tracking
     class LowPass {
       constructor(alpha, initVal = 0) { this.y = initVal; this.s = initVal; this.init = false; this.alpha = alpha; }
       filter(val, alpha) {
@@ -602,6 +601,13 @@
       } catch (_) {}
     }
 
+    function waitForDomReady() {
+      if (document.readyState !== 'loading') return Promise.resolve();
+      return new Promise((resolve) => document.addEventListener('DOMContentLoaded', resolve, { once: true }));
+    }
+
+    await waitForDomReady();
+
     // ============ Renderer / Scene / Camera ============
     const container = $('#canvas-container');
     const handStatus = $('#hand-status');
@@ -614,17 +620,18 @@
       el.className = 'status' + (cls ? ' ' + cls : '');
     }
 
-    if (!container) {
-      setStatus(handStatus, 'Не найден #canvas-container.', 'err');
-      throw new Error('Missing #canvas-container');
+    function getViewportSize() {
+      const rect = container ? container.getBoundingClientRect() : null;
+      const w = Math.max(container?.clientWidth || 0, rect?.width || 0, 320);
+      const h = Math.max(container?.clientHeight || 0, rect?.height || 0, 240);
+      return { w, h };
     }
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x101116);
     scene.fog = new THREE.Fog(0x101116, 16, 48);
 
-    const initW = Math.max(container.clientWidth || 0, 320);
-    const initH = Math.max(container.clientHeight || 0, 240);
+    const { w: initW, h: initH } = getViewportSize();
     const camera = new THREE.PerspectiveCamera(48, initW / initH, 0.1, 150);
     camera.position.set(0, 4.8, 10.5);
 
@@ -636,7 +643,12 @@
       msg.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#0c0d10;color:#f5f6fa;font:15px/1.6 system-ui;z-index:999;text-align:center;padding:24px;';
       msg.textContent = 'WebGL is unavailable or disabled in this browser. Enable hardware acceleration to run the 3D Sandbox.';
       document.body.appendChild(msg);
-      throw err;
+      console.error(err);
+    }
+
+    if (!renderer) {
+      setStatus(handStatus, 'WebGL renderer failed to initialize.', 'err');
+      throw new Error('WebGL renderer unavailable');
     }
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, settings.dprCap));
@@ -645,7 +657,7 @@
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.12;
-    container.appendChild(renderer.domElement);
+    if (container) container.appendChild(renderer.domElement);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.target.set(0, 1.8, 0);
@@ -656,7 +668,6 @@
     controls.maxPolarAngle = Math.PI / 2 - 0.03;
     controls.update();
 
-    // Lighting
     const hemiLight = new THREE.HemisphereLight(0xdce8ff, 0x20222a, 0.85);
     scene.add(hemiLight);
 
@@ -688,15 +699,14 @@
     });
 
     function handleResize() {
-      if (!container) return;
-      const w = Math.max(container.clientWidth || 0, 1);
-      const h = Math.max(container.clientHeight || 0, 1);
+      if (!container || !renderer) return;
+      const { w, h } = getViewportSize();
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
     }
     window.addEventListener('resize', handleResize);
-    if (window.ResizeObserver) {
+    if (window.ResizeObserver && container) {
       new ResizeObserver(handleResize).observe(container);
     }
 
@@ -713,7 +723,6 @@
 
     const ARENA = { x: 7.0, z: 6.0, yMin: 0, yMax: 6.5 };
 
-    // Floor
     const groundBody = new CANNON.Body({
       type: CANNON.Body.STATIC,
       shape: new CANNON.Plane(),
@@ -722,7 +731,6 @@
     groundBody.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
     world.addBody(groundBody);
 
-    // Invisible containment walls & ceiling
     function addStaticBox(x, y, z, hx, hy, hz) {
       const b = new CANNON.Body({
         type: CANNON.Body.STATIC,
@@ -741,7 +749,6 @@
     addStaticBox(0, wallH, ARENA.z + wallT, ARENA.x + wallT * 2, wallH, wallT);
     addStaticBox(0, ARENA.yMax + wallT, 0, ARENA.x + wallT * 2, wallT, ARENA.z + wallT * 2);
 
-    // Visual floor, grid & bounds
     const groundGeo = new THREE.PlaneGeometry(36, 36);
     const groundMat = new THREE.MeshStandardMaterial({ color: 0x171920, roughness: 0.88, metalness: 0.08 });
     const groundMesh = new THREE.Mesh(groundGeo, groundMat);
@@ -760,7 +767,6 @@
     arenaBoundsHelper.position.set(0, (ARENA.yMin + ARENA.yMax) / 2, 0);
     scene.add(arenaBoundsHelper);
 
-    // Interaction Volume Cage & Z-Depth Guides
     const INTERACTION_BOUNDS = { x: 4.5, yMin: 0.4, yMax: 5.0, zMin: -3.2, zMax: 3.2 };
     const cageHelper = new THREE.LineSegments(
       new THREE.EdgesGeometry(new THREE.BoxGeometry(
@@ -960,7 +966,6 @@
         return addPhysicsObject(mesh, new CANNON.Cylinder(0.42, 0.42, 1.0, 16), 1.1, pos, 'Cylinder');
       } else if (type === 'torus') {
         const mesh = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.16, 16, 32), mat);
-        // Rotate collider cylinder to lie flat in XY plane like TorusGeometry
         const q = new CANNON.Quaternion();
         q.setFromEuler(Math.PI / 2, 0, 0);
         return addPhysicsObject(mesh, [{ shape: new CANNON.Cylinder(0.58, 0.58, 0.32, 16), orientation: q }], 1.0, pos, 'Torus');
@@ -984,7 +989,6 @@
       return null;
     }
 
-    // Seed initial scene with a crisp playable stack
     function spawnPyramid(baseZ = 0) {
       const created = [];
       const rows = 3;
@@ -1050,16 +1054,15 @@
 
     function duplicateObject(entry) {
       if (!entry) return null;
-      // Clone only non-debug children so we rebuild a fresh debug wireframe
       const cloneRoot = new THREE.Group();
       for (const ch of entry.mesh.children) {
         if (ch !== entry.debugGroup) cloneRoot.add(cloneMeshDeep(ch));
       }
       const meshToUse = (entry.mesh instanceof THREE.Mesh && entry.mesh.children.length <= 1)
-        ? (() => {
-            const m = new THREE.Mesh(entry.mesh.geometry.clone(), Array.isArray(entry.mesh.material) ? entry.mesh.material.map(x => x.clone()) : entry.mesh.material.clone());
-            return m;
-          })()
+        ? (() => new THREE.Mesh(
+            entry.mesh.geometry.clone(),
+            Array.isArray(entry.mesh.material) ? entry.mesh.material.map((x) => x.clone()) : entry.mesh.material.clone()
+          ))()
         : cloneRoot;
 
       const shapes = [];
@@ -1193,7 +1196,6 @@
         const bb = child.geometry.boundingBox;
         if (!bb || bb.isEmpty()) return;
 
-        // Transform mesh local bounding box into root local space
         const worldBox = bb.clone().applyMatrix4(child.matrixWorld).applyMatrix4(rootInv);
         const size = worldBox.getSize(new THREE.Vector3());
         const center = worldBox.getCenter(new THREE.Vector3());
@@ -1205,7 +1207,6 @@
         });
       });
 
-      // Fallback or simplify if model has dozens of sub-meshes: try single convex hull or merged box
       if (shapes.length === 0 || shapes.length > 18) {
         const points = [];
         root.traverse((child) => {
@@ -1315,7 +1316,7 @@
       }
     });
 
-    // ============ White-Background Scanner (Calibrated Luma/Chroma + Connected Components + Extruded Contour) ============
+    // ============ White-Background Scanner ============
     const scanCanvas = $('#scan-canvas');
     const scanCtx = scanCanvas.getContext('2d', { willReadFrequently: true });
     let calibratedBg = { r: 235, g: 235, b: 235, luma: 235, ready: false };
@@ -1336,7 +1337,6 @@
       scanCtx.drawImage(videoEl, 0, 0, sw, sh);
       const data = scanCtx.getImageData(0, 0, sw, sh).data;
       let sr = 0, sg = 0, sb = 0, cnt = 0;
-      // Sample border & center evenly
       for (let i = 0; i < data.length; i += 16) {
         sr += data[i]; sg += data[i + 1]; sb += data[i + 2]; cnt++;
       }
@@ -1355,7 +1355,6 @@
       const visited = new Uint8Array(w * h);
       let bestPixels = [];
       const queue = new Int32Array(w * h);
-      const dirs = [1, -1, w, -w];
 
       for (let i = 0; i < w * h; i++) {
         if (!mask[i] || visited[i]) continue;
@@ -1385,7 +1384,6 @@
         if (y < minY) minY = y; if (y > maxY) maxY = y;
       }
 
-      // Trace outer boundary via Moore neighborhood
       let startX = -1, startY = -1;
       outer: for (let y = minY; y <= maxY; y++) {
         for (let x = minX; x <= maxX; x++) {
@@ -1415,7 +1413,6 @@
 
       if (contour.length < 6) return null;
 
-      // Subsample & apply 2 passes of Chaikin corner smoothing
       let pts = [];
       const step = Math.max(1, Math.floor(contour.length / 40));
       for (let i = 0; i < contour.length; i += step) pts.push(contour[i]);
@@ -1446,7 +1443,6 @@
       const data = img.data;
       const sens = parseFloat($('#scan-sens').value) || 34;
 
-      // Auto-estimate background from border if user hasn't calibrated
       let bgR = calibratedBg.r, bgG = calibratedBg.g, bgB = calibratedBg.b, bgL = calibratedBg.luma;
       if (!calibratedBg.ready) {
         let br = 0, bg = 0, bb = 0, bc = 0;
@@ -1460,14 +1456,12 @@
         bgL = 0.299 * bgR + 0.587 * bgG + 0.114 * bgB;
       }
 
-      // Shadow-suppressed foreground mask (color distance + luma drop, ignoring mild neutral shadows)
       const mask = new Uint8Array(sw * sh);
       let avgR = 0, avgG = 0, avgB = 0, fgCount = 0;
       for (let i = 0; i < sw * sh; i++) {
         const idx = i * 4;
         const r = data[idx], g = data[idx + 1], b = data[idx + 2];
         const luma = 0.299 * r + 0.587 * g + 0.114 * b;
-        // Normalized chromaticity difference suppresses soft gray shadows on white paper
         const sumC = r + g + b + 1;
         const bgSumC = bgR + bgG + bgB + 1;
         const chromaDist = (Math.abs(r / sumC - bgR / bgSumC) + Math.abs(g / sumC - bgG / bgSumC) + Math.abs(b / sumC - bgB / bgSumC)) * 255;
@@ -1484,7 +1478,6 @@
         return;
       }
 
-      // Compute average foreground color & show mask thumbnail
       for (const idx of res.bestPixels) {
         const p = idx * 4;
         avgR += data[p]; avgG += data[p + 1]; avgB += data[p + 2]; fgCount++;
@@ -1539,20 +1532,20 @@
       playTone(760, 0.1, 0.12, 'triangle', 980);
     });
 
-    // ============ Articulated 3D Hand Rig (Palm, Metacarpals, Tapered Phalanges, Cuff, Modes) ============
+    // ============ Articulated 3D Hand Rig ============
     const FINGER_CHAINS = [
-      [0, 1, 2, 3, 4],     // Thumb
-      [0, 5, 6, 7, 8],     // Index
-      [0, 9, 10, 11, 12],  // Middle
-      [0, 13, 14, 15, 16], // Ring
-      [0, 17, 18, 19, 20]  // Pinky
+      [0, 1, 2, 3, 4],
+      [0, 5, 6, 7, 8],
+      [0, 9, 10, 11, 12],
+      [0, 13, 14, 15, 16],
+      [0, 17, 18, 19, 20]
     ];
     const SEGMENT_RADII = [
-      [0.055, 0.048, 0.042, 0.036], // Thumb
-      [0.048, 0.040, 0.034, 0.028], // Index
-      [0.050, 0.042, 0.036, 0.029], // Middle
-      [0.046, 0.039, 0.033, 0.027], // Ring
-      [0.042, 0.035, 0.029, 0.024]  // Pinky
+      [0.055, 0.048, 0.042, 0.036],
+      [0.048, 0.040, 0.034, 0.028],
+      [0.050, 0.042, 0.036, 0.029],
+      [0.046, 0.039, 0.033, 0.027],
+      [0.042, 0.035, 0.029, 0.024]
     ];
     const JOINT_RADII = [
       0.085,
@@ -1604,7 +1597,6 @@
         opacity: 1
       });
 
-      // Sculpted palm & wrist cuff
       const palmMesh = new THREE.Mesh(createSculptedPalmGeometry(), skinMat);
       palmMesh.castShadow = true;
       palmMesh.receiveShadow = true;
@@ -1615,11 +1607,9 @@
       cuffMesh.castShadow = true;
       group.add(cuffMesh);
 
-      // Palm orientation indicator arrow
       const palmNormalArrow = new THREE.ArrowHelper(new THREE.Vector3(0, 0, 1), new THREE.Vector3(), 0.45, 0x0a84ff, 0.12, 0.08);
       group.add(palmNormalArrow);
 
-      // 21 articulated joints (individual materials only for heatmap/contact highlights, shared base props)
       const jointMeshes = [];
       for (let i = 0; i < 21; i++) {
         const jm = new THREE.Mesh(new THREE.SphereGeometry(JOINT_RADII[i], 14, 12), skinMat.clone());
@@ -1628,7 +1618,6 @@
         jointMeshes.push(jm);
       }
 
-      // 20 tapered bone segments (5 metacarpals + 15 phalanges)
       const boneSegments = [];
       for (let f = 0; f < FINGER_CHAINS.length; f++) {
         const chain = FINGER_CHAINS[f];
@@ -1643,7 +1632,6 @@
         }
       }
 
-      // Pinch visual tether + pulsing ring
       const tetherGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
       const tetherMat = new THREE.LineBasicMaterial({ color: 0xff9f0a, transparent: true, opacity: 0.9 });
       const tetherLine = new THREE.Line(tetherGeo, tetherMat);
@@ -1657,7 +1645,6 @@
       pinchRing.visible = false;
       scene.add(pinchRing);
 
-      // Physics kinematic colliders (Palm + 5 fingertips + 3 knuckles) placed with dynamic offsets
       const COLLIDER_LM = [9, 4, 8, 12, 16, 20, 5, 17];
       const COLLIDER_RADII = [0.24, 0.075, 0.07, 0.07, 0.065, 0.06, 0.07, 0.07];
       const body = new CANNON.Body({
@@ -1671,7 +1658,6 @@
       world.addBody(body);
       scene.add(group);
 
-      // Contact impulse tracking for heatmap / glow
       const rig = {
         index: handIndex,
         group,
@@ -1694,7 +1680,7 @@
         palmQuat: new THREE.Quaternion(),
         pinchMid: new THREE.Vector3(),
         velocity: new THREE.Vector3(),
-        history: [], // rolling { time, pos, quat }
+        history: [],
         lastSeenTime: 0,
         opacity: 0,
         isPinching: false,
@@ -1766,14 +1752,12 @@
       rig.lastSeenTime = nowMs;
       rig.isLeft = handednessLabel === 'Left';
 
-      // Smooth landmarks in normalized space via One Euro Filter
       const smoothPts = [];
       for (let i = 0; i < 21; i++) {
         const raw = rawLandmarks[i];
         const sx = rig.filters[i].x.filter(raw.x, nowMs);
         const sy = rig.filters[i].y.filter(raw.y, nowMs);
         const sz = rig.filters[i].z.filter(raw.z || 0, nowMs);
-        // Map normalized [0..1] MediaPipe coords cleanly into centered arena interaction volume
         const mx = settings.mirror ? (1 - sx) : sx;
         const wx = (mx - 0.5) * (INTERACTION_BOUNDS.x * 2);
         const wy = clamp((1 - sy) * (INTERACTION_BOUNDS.yMax - INTERACTION_BOUNDS.yMin) + INTERACTION_BOUNDS.yMin, 0.25, ARENA.yMax - 0.2);
@@ -1782,7 +1766,6 @@
         smoothPts.push(rig.worldPts[i]);
       }
 
-      // Compute palm center & anatomical orientation frame
       const wrist = smoothPts[0];
       const idxMcp = smoothPts[5];
       const midMcp = smoothPts[9];
@@ -1809,27 +1792,22 @@
         rig.palmMesh.quaternion.copy(rig.palmQuat);
       }
 
-      // Scale sculpted palm to match actual hand size
       const palmLen = Math.max(0.45, dist3(wrist, midMcp));
       const palmWidth = Math.max(0.35, dist3(idxMcp, pnkMcp));
       rig.palmMesh.position.copy(rig.palmCenter);
       rig.palmMesh.scale.set(palmWidth / 0.56, palmLen / 0.68, 1);
 
-      // Position wrist/forearm cuff trailing behind wrist
       rig.cuffMesh.position.copy(wrist).addScaledVector(palmUp, -0.22);
       rig.cuffMesh.quaternion.copy(rig.palmQuat);
 
-      // Orient palm normal indicator arrow
       rig.palmNormalArrow.position.copy(rig.palmCenter);
       rig.palmNormalArrow.setDirection(palmNormal);
       rig.palmNormalArrow.visible = settings.showContact || settings.cage;
 
-      // Update joints
       for (let i = 0; i < 21; i++) {
         rig.jointMeshes[i].position.copy(smoothPts[i]);
       }
 
-      // Update tapered phalanges & metacarpals
       const segVec = new THREE.Vector3();
       const midVec = new THREE.Vector3();
       for (const seg of rig.boneSegments) {
@@ -1843,7 +1821,6 @@
         seg.mesh.quaternion.setFromUnitVectors(UP_AXIS, segVec.divideScalar(len));
       }
 
-      // Update rolling velocity history (140ms window) for throw physics
       rig.history.push({ time: nowMs, pos: rig.palmCenter.clone(), quat: rig.palmQuat.clone() });
       while (rig.history.length > 2 && nowMs - rig.history[0].time > 140) {
         rig.history.shift();
@@ -1854,7 +1831,6 @@
         rig.velocity.subVectors(rig.palmCenter, oldest.pos).divideScalar(dtSec);
       }
 
-      // Sync kinematic physics colliders
       rig.body.position.set(rig.palmCenter.x, rig.palmCenter.y, rig.palmCenter.z);
       for (let i = 0; i < rig.colliderLandmarks.length; i++) {
         const lmPt = smoothPts[rig.colliderLandmarks[i]];
@@ -1867,13 +1843,11 @@
       rig.body.velocity.set(rig.velocity.x, rig.velocity.y, rig.velocity.z);
       rig.body.wakeUp();
 
-      // Pinch & Palm Grasp detection (normalized by palm scale + hysteresis)
       const thumbTip = smoothPts[4];
       const indexTip = smoothPts[8];
       const pinchDist = dist3(thumbTip, indexTip);
       const normPinch = pinchDist / palmLen;
 
-      // Palm grasp: average distance of 4 main fingertips to palm center
       const fingerAvgDist = (
         dist3(smoothPts[8], rig.palmCenter) +
         dist3(smoothPts[12], rig.palmCenter) +
@@ -1899,7 +1873,6 @@
         if (!rig.isPinching) onGripRelease(rig);
       }
 
-      // Visual pinch tether + ring
       const proxAlpha = clamp(1 - (normPinch - 0.3) / 0.8, 0, 1);
       if (proxAlpha > 0.08) {
         rig.tetherLine.geometry.setFromPoints([thumbTip, indexTip]);
@@ -1968,7 +1941,6 @@
       rig.grabEntry = null;
       if (dualGrabState && dualGrabState.entry === entry) dualGrabState = null;
 
-      // Only apply throw velocity if no other hand is still holding this object
       const otherHolding = handRigs.some((r) => r !== rig && r.grabEntry === entry);
       if (!otherHolding && !entry.frozen) {
         const throwVel = rig.velocity.clone().multiplyScalar(1.18);
@@ -1976,7 +1948,6 @@
         if (speed > 18) throwVel.multiplyScalar(18 / speed);
         entry.body.velocity.set(throwVel.x, throwVel.y, throwVel.z);
 
-        // Compute angular throw spin from hand orientation change over rolling history
         if (rig.history.length >= 2) {
           const oldest = rig.history[0];
           const dtSec = Math.max(0.02, (rig.history[rig.history.length - 1].time - oldest.time) / 1000);
@@ -1994,7 +1965,6 @@
     }
 
     function updateGrabPhysics() {
-      // Check dual-hand grab on same object (scale + rotate)
       const h0 = handRigs[0], h1 = handRigs[1];
       if (h0.opacity > 0.2 && h1.opacity > 0.2 && h0.grabEntry && h0.grabEntry === h1.grabEntry) {
         const entry = h0.grabEntry;
@@ -2023,7 +1993,6 @@
           entry.body.quaternion.set(targetQuat.x, targetQuat.y, targetQuat.z, targetQuat.w);
         }
 
-        // Pull center toward dual-hand midpoint via velocity spring
         const bp = entry.body.position;
         entry.body.velocity.set((mid.x - bp.x) * 14, (mid.y - bp.y) * 14, (mid.z - bp.z) * 14);
         entry.body.angularVelocity.scale(0.5, entry.body.angularVelocity);
@@ -2032,7 +2001,6 @@
         dualGrabState = null;
       }
 
-      // Single-hand PD spring velocity controller (allows real physical collisions while holding!)
       for (const rig of handRigs) {
         const entry = rig.grabEntry;
         if (!entry || entry.frozen || rig.opacity < 0.15) continue;
@@ -2046,7 +2014,6 @@
         const vz = clamp((targetPos.z - bp.z) * kp, -20, 20);
         entry.body.velocity.set(vx, vy, vz);
 
-        // Rotational coupling toward hand orientation
         const targetQ = rig.palmQuat.clone().multiply(rig.grabRotDelta);
         const curQ = new THREE.Quaternion(entry.body.quaternion.x, entry.body.quaternion.y, entry.body.quaternion.z, entry.body.quaternion.w);
         const errQ = targetQ.multiply(curQ.invert());
@@ -2159,7 +2126,7 @@
         for (const track of mediaStream.getTracks()) track.stop();
         mediaStream = null;
       }
-      if (videoEl.srcObject) {
+      if (videoEl?.srcObject) {
         for (const track of videoEl.srcObject.getTracks()) track.stop();
         videoEl.srcObject = null;
       }
@@ -2183,7 +2150,7 @@
     }
 
     async function startCamera() {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         setStatus(handStatus, 'Camera API unavailable (use HTTPS or localhost).', 'err');
         return;
       }
@@ -2233,14 +2200,12 @@
     });
 
     // ============ UI Controls Wiring ============
-    // Collapsible sections
     document.querySelectorAll('.section h2').forEach((header) => {
       header.addEventListener('click', () => {
         header.closest('.section').classList.toggle('collapsed');
       });
     });
 
-    // Spawn buttons
     $('#btn-add-preset').addEventListener('click', () => {
       const entry = spawnPreset($('#preset-select').value, { x: rand(-1.2, 1.2), y: 4.2, z: rand(-0.8, 0.8) });
       if (entry) pushHistory(() => removeObject(entry), () => readdObject(entry));
@@ -2259,7 +2224,6 @@
       pushHistory(() => created.forEach(removeObject), () => created.forEach(readdObject));
     });
 
-    // Gravity controls
     function syncGravity(gx, gy, gz) {
       settings.gravity = gy;
       world.gravity.set(gx, gy, gz);
@@ -2288,7 +2252,6 @@
       }
     });
 
-    // Hand rig UI
     $('#hand-mode').addEventListener('change', (e) => { settings.handMode = e.target.value; });
     $('#palm-orient').addEventListener('change', (e) => { settings.palmOrient = e.target.value; });
     $('#contact-toggle').addEventListener('change', (e) => { settings.showContact = e.target.checked; });
@@ -2300,7 +2263,6 @@
       videoEl.classList.toggle('unmirrored', !settings.mirror);
     });
 
-    // Calibration & Camera UI
     $('#btn-cage').addEventListener('click', () => {
       settings.cage = !settings.cage;
       cageHelper.visible = settings.cage;
@@ -2375,7 +2337,6 @@
     $('#cam-top').addEventListener('click', () => setCameraPreset('top'));
     $('#cam-side').addEventListener('click', () => setCameraPreset('side'));
 
-    // Object actions
     $('#btn-duplicate').addEventListener('click', () => {
       if (!activeObject) return;
       const dup = duplicateObject(activeObject);
@@ -2431,12 +2392,10 @@
       pushHistory(() => readdObject(entry), () => removeObject(entry));
     });
 
-    // History & Reset
     $('#btn-undo').addEventListener('click', undoAction);
     $('#btn-redo').addEventListener('click', redoAction);
     $('#btn-reset-scene').addEventListener('click', resetScene);
 
-    // Keyboard shortcuts (ignored while typing in inputs/selects)
     window.addEventListener('keydown', (e) => {
       const tag = document.activeElement?.tagName;
       if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
@@ -2466,81 +2425,80 @@
 
     function animate() {
       requestAnimationFrame(animate);
-      const dt = Math.min(clock.getDelta(), 0.05);
-      const now = performance.now();
+      try {
+        const dt = Math.min(clock.getDelta(), 0.05);
+        const now = performance.now();
 
-      // FPS telemetry
-      frameCount++;
-      if (now - lastFpsUpdate >= 500) {
-        hudFps.textContent = String(Math.round((frameCount * 1000) / (now - lastFpsUpdate)));
-        frameCount = 0;
-        lastFpsUpdate = now;
-      }
-
-      // Smooth fade-in / fade-out & heat decay on hand rigs
-      for (const rig of handRigs) {
-        const seenRecently = isTrackingActive && (now - rig.lastSeenTime < 260);
-        const targetOpacity = seenRecently ? 1 : 0;
-        rig.opacity = lerp(rig.opacity, targetOpacity, seenRecently ? 0.35 : 0.12);
-        rig.contactHeat = Math.max(0, rig.contactHeat - dt * 1.8);
-
-        if (rig.opacity < 0.02) {
-          rig.group.visible = false;
-          rig.tetherLine.visible = false;
-          rig.pinchRing.visible = false;
-          if (rig.grabEntry) onGripRelease(rig);
-          rig.body.collisionFilterMask = 0;
-          rig.body.position.set(0, -20, 0);
-        } else {
-          rig.group.visible = true;
-          rig.body.collisionFilterMask = 1;
-          applyHandVisualMode(rig);
-        }
-      }
-
-      // Physics step + grabbed spring update
-      if (!settings.paused) {
-        updateGrabPhysics();
-        world.step(1 / 60, dt, 3);
-      }
-
-      // Sync meshes, emissive pulse, and out-of-bounds recovery
-      for (const entry of dynamicObjects) {
-        const p = entry.body.position;
-        if (
-          !Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(p.z) ||
-          p.y < -2 || p.y > ARENA.yMax + 2 || Math.abs(p.x) > ARENA.x + 2 || Math.abs(p.z) > ARENA.z + 2
-        ) {
-          p.set(clamp(p.x || 0, -ARENA.x + 1, ARENA.x - 1), 3.5, clamp(p.z || 0, -ARENA.z + 1, ARENA.z - 1));
-          entry.body.velocity.set(0, 0, 0);
-          entry.body.angularVelocity.set(0, 0, 0);
+        frameCount++;
+        if (now - lastFpsUpdate >= 500) {
+          hudFps.textContent = String(Math.round((frameCount * 1000) / (now - lastFpsUpdate)));
+          frameCount = 0;
+          lastFpsUpdate = now;
         }
 
-        entry.mesh.position.set(p.x, p.y, p.z);
-        entry.mesh.quaternion.set(
-          entry.body.quaternion.x,
-          entry.body.quaternion.y,
-          entry.body.quaternion.z,
-          entry.body.quaternion.w
-        );
+        for (const rig of handRigs) {
+          const seenRecently = isTrackingActive && (now - rig.lastSeenTime < 260);
+          const targetOpacity = seenRecently ? 1 : 0;
+          rig.opacity = lerp(rig.opacity, targetOpacity, seenRecently ? 0.35 : 0.12);
+          rig.contactHeat = Math.max(0, rig.contactHeat - dt * 1.8);
 
-        if (entry.pulseTimer > 0) {
-          entry.pulseTimer = Math.max(0, entry.pulseTimer - dt);
-          setObjectEmissive(entry, 0xff9f0a, entry.pulseTimer * 2.2);
-          if (entry.pulseTimer === 0 && entry === activeObject) {
-            setObjectEmissive(entry, 0x0a84ff, 0.25);
+          if (rig.opacity < 0.02) {
+            rig.group.visible = false;
+            rig.tetherLine.visible = false;
+            rig.pinchRing.visible = false;
+            if (rig.grabEntry) onGripRelease(rig);
+            rig.body.collisionFilterMask = 0;
+            rig.body.position.set(0, -20, 0);
+          } else {
+            rig.group.visible = true;
+            rig.body.collisionFilterMask = 1;
+            applyHandVisualMode(rig);
           }
         }
-      }
 
-      // Optional auto-framing on active/latest object
-      if (settings.autoFrame && !settings.cameraLock) {
-        const focus = activeObject || dynamicObjects[dynamicObjects.length - 1];
-        if (focus) controls.target.lerp(focus.mesh.position, 0.06);
-      }
+        if (!settings.paused) {
+          updateGrabPhysics();
+          world.step(1 / 60, dt, 3);
+        }
 
-      controls.update();
-      renderer.render(scene, camera);
+        for (const entry of dynamicObjects) {
+          const p = entry.body.position;
+          if (
+            !Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(p.z) ||
+            p.y < -2 || p.y > ARENA.yMax + 2 || Math.abs(p.x) > ARENA.x + 2 || Math.abs(p.z) > ARENA.z + 2
+          ) {
+            p.set(clamp(p.x || 0, -ARENA.x + 1, ARENA.x - 1), 3.5, clamp(p.z || 0, -ARENA.z + 1, ARENA.z - 1));
+            entry.body.velocity.set(0, 0, 0);
+            entry.body.angularVelocity.set(0, 0, 0);
+          }
+
+          entry.mesh.position.set(p.x, p.y, p.z);
+          entry.mesh.quaternion.set(
+            entry.body.quaternion.x,
+            entry.body.quaternion.y,
+            entry.body.quaternion.z,
+            entry.body.quaternion.w
+          );
+
+          if (entry.pulseTimer > 0) {
+            entry.pulseTimer = Math.max(0, entry.pulseTimer - dt);
+            setObjectEmissive(entry, 0xff9f0a, entry.pulseTimer * 2.2);
+            if (entry.pulseTimer === 0 && entry === activeObject) {
+              setObjectEmissive(entry, 0x0a84ff, 0.25);
+            }
+          }
+        }
+
+        if (settings.autoFrame && !settings.cameraLock) {
+          const focus = activeObject || dynamicObjects[dynamicObjects.length - 1];
+          if (focus) controls.target.lerp(focus.mesh.position, 0.06);
+        }
+
+        controls.update();
+        renderer.render(scene, camera);
+      } catch (err) {
+        console.error(err);
+      }
     }
 
     animate();
