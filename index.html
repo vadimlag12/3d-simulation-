@@ -858,7 +858,8 @@
     let nextObjectId = 1;
 
     function updateObjCount() {
-      $('#hud-obj-count').textContent = String(dynamicObjects.length);
+      const el = $('#hud-obj-count');
+      if (el) el.textContent = String(dynamicObjects.length);
     }
 
     function setObjectEmissive(entry, hex, intensity) {
