@@ -6,89 +6,284 @@
   <title>3D Hand Physics Sandbox — Pro</title>
   <style>
     :root {
-      --bg: #0f0f12;
-      --panel: #18181c;
-      --surface: #242429;
-      --border: #32323a;
+      --bg: #0c0d10;
+      --panel: #15161b;
+      --surface: #1f2128;
+      --surface-hi: #2a2d36;
+      --border: #2e313c;
       --accent: #0a84ff;
-      --accent-hover: #0070e0;
+      --accent-hover: #2492ff;
       --danger: #ff453a;
-      --text: #f4f4f6;
-      --muted: #9898a6;
+      --text: #f5f6fa;
+      --muted: #969aa8;
       --ok: #30d158;
       --warn: #ff9f0a;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; overflow: hidden; }
     body {
-      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
       background: var(--bg);
       color: var(--text);
-      overflow: hidden;
       display: flex;
-      height: 100vh;
       user-select: none;
     }
-    #canvas-container { flex: 1; position: relative; overflow: hidden; min-width: 0; }
+
+    #canvas-container {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+      min-width: 0;
+      height: 100%;
+      background: radial-gradient(circle at 50% 35%, #181a22 0%, #0c0d10 100%);
+    }
+    #canvas-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+
     #hud-overlay {
-      position: absolute; top: 16px; left: 16px; pointer-events: none;
-      display: flex; flex-direction: column; gap: 6px; z-index: 5;
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      z-index: 5;
+      max-width: calc(100% - 28px);
     }
     .hud-badge {
-      background: rgba(24, 24, 28, 0.78); backdrop-filter: blur(8px);
-      border: 1px solid var(--border); padding: 6px 12px; border-radius: 8px;
-      font-size: 0.8rem; color: var(--muted); display: inline-flex;
-      align-items: center; gap: 8px; width: fit-content;
+      background: rgba(18, 19, 24, 0.82);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 6px 11px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      width: fit-content;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
     }
     .hud-badge strong { color: var(--text); font-weight: 600; }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+      transition: background 0.15s, box-shadow 0.15s;
+      flex-shrink: 0;
+    }
     .dot.active { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
-    .dot.pinch { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
+    .dot.pinch { background: var(--warn); box-shadow: 0 0 10px var(--warn); }
+    .dot.error { background: var(--danger); box-shadow: 0 0 8px var(--danger); }
+
+    #hud-bottom {
+      position: absolute;
+      bottom: 14px;
+      left: 14px;
+      pointer-events: none;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      z-index: 5;
+    }
 
     #ui-panel {
-      width: 340px; background: var(--panel); border-left: 1px solid var(--border);
-      padding: 14px; display: flex; flex-direction: column; gap: 12px;
-      overflow-y: auto; z-index: 10;
+      width: 350px;
+      height: 100%;
+      background: var(--panel);
+      border-left: 1px solid var(--border);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow-y: auto;
+      z-index: 10;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
     }
-    .panel-header { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
-    .panel-header h1 { font-size: 1.05rem; font-weight: 700; letter-spacing: -0.01em; }
-    .version { font-size: 0.72rem; color: var(--accent); background: rgba(10,132,255,0.15); padding: 2px 6px; border-radius: 4px; }
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      flex-shrink: 0;
+    }
+    .panel-header h1 { font-size: 1rem; font-weight: 700; letter-spacing: -0.01em; }
+    .version {
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: var(--accent);
+      background: rgba(10, 132, 255, 0.16);
+      border: 1px solid rgba(10, 132, 255, 0.35);
+      padding: 2px 7px;
+      border-radius: 5px;
+    }
 
-    h2 { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 2px; display: flex; align-items: center; justify-content: space-between; }
-    .sec-toggle { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 0.8rem; padding: 0 4px; }
-    .section { display: flex; flex-direction: column; gap: 8px; background: rgba(255,255,255,0.02); padding: 10px; border-radius: 10px; border: 1px solid var(--border); }
+    .section {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.025);
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .section h2 {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+    }
+    .sec-toggle {
+      background: none;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 0.85rem;
+      padding: 0 4px;
+      line-height: 1;
+      transition: transform 0.15s;
+    }
+    .section.collapsed .sec-toggle { transform: rotate(-90deg); }
     .section-body { display: flex; flex-direction: column; gap: 8px; }
     .section.collapsed .section-body { display: none; }
-    .row { display: flex; gap: 8px; }
+
+    .row { display: flex; gap: 6px; }
     .row > * { flex: 1; min-width: 0; }
 
     button, select, input[type="file"] {
-      background: var(--surface); color: var(--text); border: 1px solid var(--border);
-      padding: 9px 12px; border-radius: 8px; cursor: pointer; font-size: 0.85rem; font-weight: 500;
-      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 7px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      font-weight: 500;
+      transition: background 0.15s, border-color 0.15s, transform 0.08s;
+      font-family: inherit;
     }
-    button:hover, select:hover { background: #2e2e35; border-color: #484854; }
+    button:hover, select:hover { background: var(--surface-hi); border-color: #464a58; }
     button:active { transform: scale(0.98); }
     button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-    button.primary:hover { background: var(--accent-hover); }
-    button.danger { background: rgba(255, 69, 58, 0.15); border-color: rgba(255, 69, 58, 0.4); color: #ff6961; }
+    button.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+    button.danger { background: rgba(255, 69, 58, 0.15); border-color: rgba(255, 69, 58, 0.45); color: #ff7b74; }
     button.danger:hover { background: rgba(255, 69, 58, 0.25); }
-    button.toggled { background: var(--accent); color: #fff; border-color: var(--accent); }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.toggled { background: rgba(10, 132, 255, 0.22); border-color: var(--accent); color: #8ac4ff; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    input[type="file"] { font-size: 0.75rem; padding: 6px 8px; }
 
-    #video-wrapper { position: relative; width: 100%; aspect-ratio: 4/3; background: #000; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); }
-    #video-preview { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: block; }
-    .status { font-size: 0.78rem; color: var(--muted); line-height: 1.35; }
-    #scan-canvas { display: none; }
-    .slider-row { display: flex; align-items: center; justify-content: space-between; font-size: 0.8rem; color: var(--muted); }
-    input[type="range"] { width: 55%; accent-color: var(--accent); }
-    .help { font-size: 0.75rem; color: var(--muted); line-height: 1.6; }
-    .help kbd { background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; font-size: 0.72rem; font-family: inherit; }
-    .switch-row { display: flex; align-items: center; justify-content: space-between; font-size: 0.8rem; color: var(--muted); }
-    .switch-row input { accent-color: var(--accent); }
+    #video-wrapper {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #07080a;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    #video-preview {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+      display: block;
+    }
+    #video-preview.unmirrored { transform: none; }
+    #video-overlay-msg {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.75rem;
+      color: var(--muted);
+      background: rgba(7, 8, 10, 0.65);
+      pointer-events: none;
+      text-align: center;
+      padding: 12px;
+    }
+    #video-overlay-msg.hidden { display: none; }
+
+    .status { font-size: 0.75rem; color: var(--muted); line-height: 1.38; word-break: break-word; }
+    .status.ok { color: var(--ok); }
+    .status.err { color: #ff7b74; }
+
+    #scan-canvas, #scan-preview-wrap { display: none; }
+    #scan-preview-wrap.visible { display: flex; align-items: center; gap: 8px; }
+    #scan-thumb {
+      width: 64px;
+      height: 48px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #000;
+      object-fit: contain;
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .slider-row strong { color: var(--text); min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; }
+    input[type="range"] { flex: 1; accent-color: var(--accent); cursor: pointer; }
+
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .switch-row input { accent-color: var(--accent); cursor: pointer; }
+
+    .help { font-size: 0.74rem; color: var(--muted); line-height: 1.65; }
+    .help kbd {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-size: 0.7rem;
+      color: var(--text);
+      font-family: ui-monospace, monospace;
+    }
+
+    @media (max-width: 820px) {
+      body { flex-direction: column; }
+      #canvas-container { height: 55vh; }
+      #ui-panel { width: 100%; height: 45vh; border-left: none; border-top: 1px solid var(--border); }
+    }
   </style>
-  <!-- MediaPipe Hands (runs locally in browser via WASM/WebGL) -->
-  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+
+  <!-- Import map guarantees a single shared Three.js instance across all addons -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+        "cannon-es": "https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js"
+      }
+    }
+  </script>
+  <!-- MediaPipe Hands loaded non-blocking so 3D scene always boots cleanly -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous" defer></script>
 </head>
 <body>
   <div id="canvas-container">
@@ -101,41 +296,45 @@
         <span>Objects: <strong id="hud-obj-count">0</strong></span>
         <span>•</span>
         <span>FPS: <strong id="hud-fps">60</strong></span>
+        <span>•</span>
+        <span>Selected: <strong id="hud-selected">None</strong></span>
       </div>
       <div class="hud-badge">
-        <span>Gestures: <strong id="hud-gestures">—</strong></span>
+        <span>Hands: <strong id="hud-gestures">—</strong></span>
         <span>•</span>
-        <span>Pinch: <strong id="hud-pinch">—</strong></span>
+        <span>Grip: <strong id="hud-pinch">Idle</strong></span>
       </div>
+    </div>
+    <div id="hud-bottom">
+      <div class="hud-badge">Click any 3D object to select • Drag with pinch or palm grasp</div>
     </div>
   </div>
 
   <div id="ui-panel">
     <div class="panel-header">
       <h1>Hand Physics Sandbox</h1>
-      <span class="version">PRO</span>
+      <span class="version">PRO v2</span>
     </div>
 
     <div class="section" data-section="tracking">
-      <h2>Hand Tracking <button class="sec-toggle">▸</button></h2>
+      <h2>Hand Tracking <button class="sec-toggle" type="button">▾</button></h2>
       <div class="section-body">
         <div id="video-wrapper">
           <video id="video-preview" autoplay playsinline muted></video>
+          <div id="video-overlay-msg">Camera off — click Start Camera</div>
         </div>
         <div class="row">
           <select id="device-select">
-            <option value="">Default</option>
-            <option value="user">User</option>
-            <option value="environment">Environment</option>
+            <option value="">Default Camera</option>
           </select>
-          <button id="btn-toggle-cam" class="primary">Start Camera</button>
+          <button id="btn-toggle-cam" class="primary" type="button">Start Camera</button>
         </div>
-        <div id="hand-status" class="status">Camera is off. Start to interact with hands.</div>
+        <div id="hand-status" class="status">Ready. Start camera to track up to 2 hands.</div>
       </div>
     </div>
 
     <div class="section" data-section="spawn">
-      <h2>Spawn Objects <button class="sec-toggle">▸</button></h2>
+      <h2>Spawn Objects <button class="sec-toggle" type="button">▾</button></h2>
       <div class="section-body">
         <div class="row">
           <select id="preset-select">
@@ -143,138 +342,153 @@
             <option value="sphere">Sphere</option>
             <option value="cylinder">Cylinder</option>
             <option value="torus">Torus Ring</option>
+            <option value="compound">Compound Dumbbell</option>
           </select>
-          <button id="btn-add-preset" class="primary">Spawn</button>
+          <button id="btn-add-preset" class="primary" type="button">Spawn</button>
         </div>
-        <button id="btn-spawn-stack">Spawn Pyramid Stack</button>
+        <div class="row">
+          <button id="btn-spawn-stack" type="button">Pyramid Stack</button>
+          <button id="btn-spawn-rain" type="button">Drop 6 Objects</button>
+        </div>
       </div>
     </div>
 
     <div class="section" data-section="import">
-      <h2>Import 3D Model <button class="sec-toggle">▸</button></h2>
+      <h2>Import 3D Model <button class="sec-toggle" type="button">▾</button></h2>
       <div class="section-body">
         <input type="file" id="file-import" accept=".glb,.gltf,.obj" />
-        <div id="import-status" class="status">Supports .glb, .gltf, .obj (auto-centered & scaled)</div>
+        <div id="import-status" class="status">Supports .glb, .gltf, .obj (auto-scaled, compound/convex collider)</div>
         <div id="import-progress" class="status"></div>
       </div>
     </div>
 
     <div class="section" data-section="scan">
-      <h2>Scan Object (White BG) <button class="sec-toggle">▸</button></h2>
+      <h2>White-BG Scanner <button class="sec-toggle" type="button">▾</button></h2>
       <div class="section-body">
-        <button id="btn-scan">Capture & Extrude 3D</button>
-        <button id="btn-scan-calibrate">Calibrate Background</button>
-        <div id="scan-status" class="status">Hold a dark/colored object against a bright white background.</div>
+        <div class="row">
+          <button id="btn-scan-calibrate" type="button">Calibrate BG</button>
+          <button id="btn-scan" class="primary" type="button">Scan & Extrude</button>
+        </div>
+        <div class="slider-row">
+          <span>Sensitivity</span>
+          <input type="range" id="scan-sens" min="12" max="90" step="1" value="34" />
+          <strong id="scan-sens-val">34</strong>
+        </div>
+        <div id="scan-preview-wrap">
+          <img id="scan-thumb" alt="Scan mask preview" />
+          <span id="scan-mask-info" class="status"></span>
+        </div>
+        <div id="scan-status" class="status">Place a dark/colored object on a bright white sheet or wall.</div>
       </div>
     </div>
 
     <div class="section" data-section="physics">
-      <h2>Physics Settings <button class="sec-toggle">▸</button></h2>
+      <h2>Physics & Gravity <button class="sec-toggle" type="button">▾</button></h2>
       <div class="section-body">
         <div class="slider-row">
-          <span>Gravity</span>
-          <input type="range" id="gravity-slider" min="-20" max="0" step="0.01" value="-9.82" />
+          <span>Gravity Y</span>
+          <input type="range" id="gravity-slider" min="-20" max="5" step="0.01" value="-9.82" />
+          <strong id="gravity-val">-9.82</strong>
         </div>
         <div class="row">
-          <button id="g-std">Standard (-9.82)</button>
-          <button id="g-zero">Zero-G</button>
+          <button id="g-std" type="button">Earth (-9.82)</button>
+          <button id="g-zero" type="button">Zero-G</button>
         </div>
         <div class="row">
-          <button id="g-x">X Gravity</button>
-          <button id="g-z">Z Gravity</button>
+          <button id="g-x" type="button">X Pull</button>
+          <button id="g-z" type="button">Z Pull</button>
         </div>
         <div class="row">
-          <button id="btn-pause-physics">Pause Physics</button>
-          <button id="btn-step-physics">Step Physics</button>
+          <button id="btn-pause-physics" type="button">Pause</button>
+          <button id="btn-step-physics" type="button">Step 1 Frame</button>
         </div>
       </div>
     </div>
 
     <div class="section" data-section="handrig">
-      <h2>Hand Rig <button class="sec-toggle">▸</button></h2>
+      <h2>Hand Rig & Visuals <button class="sec-toggle" type="button">▾</button></h2>
       <div class="section-body">
         <div class="row">
           <select id="hand-mode">
             <option value="stylized">Stylized Solid Hand</option>
-            <option value="xray">X-Ray / Wireframe Skeleton</option>
+            <option value="xray">X-Ray / Wireframe</option>
             <option value="heatmap">Contact Heatmap</option>
           </select>
-          <button id="btn-mirror">Mirror: Off</button>
+          <button id="btn-mirror" class="toggled" type="button">Mirror: On</button>
         </div>
         <div class="row">
           <select id="palm-orient">
-            <option value="wristToPalm">Wrist → Palm</option>
-            <option value="camera">Camera</option>
+            <option value="anatomical">Anatomical Palm</option>
+            <option value="camera">Camera Facing</option>
           </select>
-          <label class="switch-row"><span>Contact highlight</span><input type="checkbox" id="contact-toggle" checked /></label>
+          <label class="switch-row"><span>Contact Glow</span><input type="checkbox" id="contact-toggle" checked /></label>
         </div>
       </div>
     </div>
 
     <div class="section" data-section="interaction">
-      <h2>Interaction & Camera <button class="sec-toggle">▸</button></h2>
+      <h2>Calibration & Camera <button class="sec-toggle" type="button">▾</button></h2>
       <div class="section-body">
         <div class="row">
-          <button id="btn-cage">Interaction Volume: Off</button>
-          <button id="btn-depth-guides">Depth Guides: Off</button>
+          <button id="btn-cage" type="button">Volume Cage: Off</button>
+          <button id="btn-depth-guides" type="button">Z Guides: Off</button>
         </div>
         <div class="row">
-          <button id="btn-camera-lock">Camera Lock: Off</button>
-          <button id="btn-auto-frame">Auto-Framing: Off</button>
+          <button id="btn-camera-lock" type="button">Cam Lock: Off</button>
+          <button id="btn-auto-frame" type="button">Auto-Frame: Off</button>
         </div>
         <div class="row">
-          <button id="btn-lowspec">Low-Spec: Off</button>
-          <button id="btn-sound">Sound: On</button>
+          <button id="btn-wireframe-dbg" type="button">Colliders: Off</button>
+          <button id="btn-lowspec" type="button">Low-Spec: Off</button>
         </div>
         <div class="row">
-          <button id="cam-overview">Overview</button>
-          <button id="cam-front">Front</button>
+          <button id="btn-sound" class="toggled" type="button">Sound: On</button>
+          <button id="btn-grid-bounds" class="toggled" type="button">Grid/Bounds: On</button>
         </div>
         <div class="row">
-          <button id="cam-top">Top</button>
-          <button id="cam-side">Side</button>
+          <button id="cam-overview" type="button">Overview</button>
+          <button id="cam-front" type="button">Front</button>
+          <button id="cam-top" type="button">Top</button>
+          <button id="cam-side" type="button">Side</button>
         </div>
       </div>
     </div>
 
     <div class="section" data-section="actions">
-      <h2>Object Actions <button class="sec-toggle">▸</button></h2>
+      <h2>Object Actions <button class="sec-toggle" type="button">▾</button></h2>
       <div class="section-body">
         <div class="row">
-          <button id="btn-duplicate">Duplicate</button>
-          <button id="btn-freeze">Freeze</button>
+          <button id="btn-duplicate" type="button">Duplicate</button>
+          <button id="btn-freeze" type="button">Freeze: Off</button>
         </div>
         <div class="row">
-          <button id="btn-impulse">Impulse</button>
-          <button id="btn-explode">Explode</button>
+          <button id="btn-impulse" type="button">Impulse</button>
+          <button id="btn-explode" type="button">Explode All</button>
         </div>
         <div class="row">
-          <button id="btn-gravity-well">Gravity Well</button>
-          <button id="btn-delete">Delete</button>
+          <button id="btn-gravity-well" type="button">Gravity Well</button>
+          <button id="btn-delete" class="danger" type="button">Delete</button>
         </div>
       </div>
     </div>
 
     <div class="section" data-section="history">
-      <h2>History <button class="sec-toggle">▸</button></h2>
+      <h2>History & Scene <button class="sec-toggle" type="button">▾</button></h2>
       <div class="section-body">
         <div class="row">
-          <button id="btn-undo">Undo</button>
-          <button id="btn-redo">Redo</button>
+          <button id="btn-undo" type="button">Undo</button>
+          <button id="btn-redo" type="button">Redo</button>
         </div>
-        <div class="row">
-          <button id="btn-reset-scene" class="danger">Reset Scene</button>
-        </div>
+        <button id="btn-reset-scene" class="danger" type="button">Reset Scene</button>
       </div>
     </div>
 
-    <div class="section" data-section="shortcuts">
-      <h2>Shortcuts <button class="sec-toggle">▸</button></h2>
+    <div class="section collapsed" data-section="shortcuts">
+      <h2>Shortcuts <button class="sec-toggle" type="button">▾</button></h2>
       <div class="section-body help">
-        <div><kbd>R</kbd> Reset scene</div>
-        <div><kbd>Space</kbd> Pause / resume physics</div>
-        <div><kbd>C</kbd> Toggle camera lock</div>
-        <div><kbd>G</kbd> Toggle grid / arena bounds</div>
+        <div><kbd>R</kbd> Reset scene &nbsp;•&nbsp; <kbd>Space</kbd> Pause / resume</div>
+        <div><kbd>C</kbd> Camera lock &nbsp;•&nbsp; <kbd>G</kbd> Grid & arena bounds</div>
+        <div><kbd>Delete</kbd> Delete selected object</div>
       </div>
     </div>
   </div>
@@ -282,86 +496,172 @@
   <canvas id="scan-canvas"></canvas>
 
   <script type="module">
-    import * as THREE from 'https://esm.sh/three@0.160.0';
-    import { OrbitControls } from 'https://esm.sh/three@0.160.0/examples/jsm/controls/OrbitControls.js';
-    import { GLTFLoader } from 'https://esm.sh/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
-    import { OBJLoader } from 'https://esm.sh/three@0.160.0/examples/jsm/loaders/OBJLoader.js';
-    import { mergeGeometries } from 'https://esm.sh/three@0.160.0/examples/jsm/utils/BufferGeometryUtils.js';
-    import * as CANNON from 'https://esm.sh/cannon-es@0.20.0';
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
+    import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
+    import * as CANNON from 'cannon-es';
 
-    // ============ utils ============
+    // ============ Utilities ============
     const $ = (id) => document.getElementById(id);
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
     const lerp = (a, b, t) => a + (b - a) * t;
     const dist3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
     const rand = (a, b) => a + Math.random() * (b - a);
 
-    // ============ settings ============
+    // One Euro Filter for smooth, low-latency landmark tracking
+    class LowPass {
+      constructor(alpha, initVal = 0) { this.y = initVal; this.s = initVal; this.init = false; this.alpha = alpha; }
+      filter(val, alpha) {
+        if (alpha !== undefined) this.alpha = alpha;
+        if (!this.init) { this.s = val; this.init = true; }
+        else this.s = this.alpha * val + (1 - this.alpha) * this.s;
+        this.y = val;
+        return this.s;
+      }
+      reset() { this.init = false; }
+    }
+    class OneEuroFilter {
+      constructor(freq = 60, minCutoff = 1.8, beta = 0.04, dCutoff = 1.0) {
+        this.freq = freq;
+        this.minCutoff = minCutoff;
+        this.beta = beta;
+        this.dCutoff = dCutoff;
+        this.x = new LowPass(this._alpha(minCutoff));
+        this.dx = new LowPass(this._alpha(dCutoff));
+        this.lastTime = null;
+      }
+      _alpha(cutoff) {
+        const te = 1 / Math.max(this.freq, 1);
+        const tau = 1 / (2 * Math.PI * cutoff);
+        return 1 / (1 + tau / te);
+      }
+      filter(val, timestampMs) {
+        if (this.lastTime !== null && timestampMs > this.lastTime) {
+          this.freq = 1000 / Math.max(timestampMs - this.lastTime, 1);
+        }
+        this.lastTime = timestampMs;
+        const dVal = this.x.init ? (val - this.x.s) * this.freq : 0;
+        const edVal = this.dx.filter(dVal, this._alpha(this.dCutoff));
+        const cutoff = this.minCutoff + this.beta * Math.abs(edVal);
+        return this.x.filter(val, this._alpha(cutoff));
+      }
+      reset() { this.x.reset(); this.dx.reset(); this.lastTime = null; }
+    }
+
+    // ============ Settings ============
     const settings = {
       gravity: -9.82,
-      gravityX: 0,
-      gravityZ: 0,
       paused: false,
       lowSpec: false,
       dprCap: 2,
       shadowMapSize: 1024,
       useFog: true,
       handMode: 'stylized',
-      mirror: false,
-      palmOrient: 'wristToPalm',
+      mirror: true,
+      palmOrient: 'anatomical',
       showContact: true,
       cage: false,
       depthGuides: false,
       cameraLock: false,
       autoFrame: false,
+      wireframeDebug: false,
       soundOn: true,
+      showGridBounds: true,
       maxInstanced: 64,
       maxHands: 2
     };
 
-    // ============ renderer / scene / camera ============
-    const container = $('#canvas-container');
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x121216);
-    scene.fog = new THREE.Fog(0x121216, 15, 45);
+    // ============ Web Audio Feedback ============
+    let audioCtx = null;
+    function ensureAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) try { audioCtx = new AC(); } catch (_) {}
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    }
+    function playTone(freq, dur = 0.08, gainPeak = 0.14, type = 'sine', endFreq = null) {
+      if (!settings.soundOn) return;
+      ensureAudio();
+      if (!audioCtx) return;
+      try {
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, now + dur);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(gainPeak, now + 0.008);
+        gain.gain.exponentialRampToValueAtTime(0.0005, now + dur);
+        osc.connect(gain).connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + dur + 0.01);
+      } catch (_) {}
+    }
 
-    const camera = new THREE.PerspectiveCamera(50, container.clientWidth / container.clientHeight, 0.1, 200);
-    camera.position.set(0, 4.5, 9.5);
+    // ============ Renderer / Scene / Camera ============
+    const container = $('#canvas-container');
+    const handStatus = $('#hand-status');
+    const camDot = $('#cam-dot');
+    const hudCamText = $('#hud-cam-text');
+
+    function setStatus(el, msg, cls = '') {
+      if (!el) return;
+      el.textContent = msg;
+      el.className = 'status' + (cls ? ' ' + cls : '');
+    }
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x101116);
+    scene.fog = new THREE.Fog(0x101116, 16, 48);
+
+    const initW = Math.max(container.clientWidth, 320);
+    const initH = Math.max(container.clientHeight, 240);
+    const camera = new THREE.PerspectiveCamera(48, initW / initH, 0.1, 150);
+    camera.position.set(0, 4.8, 10.5);
 
     let renderer = null;
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     } catch (err) {
       const msg = document.createElement('div');
-      msg.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#0f0f12;color:#f4f4f6;font:14px/1.5 system-ui;z-index:999;text-align:center;padding:24px;';
-      msg.textContent = 'WebGL is not available in this browser, so the 3D sandbox cannot start.';
+      msg.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#0c0d10;color:#f5f6fa;font:15px/1.6 system-ui;z-index:999;text-align:center;padding:24px;';
+      msg.textContent = 'WebGL is unavailable or disabled in this browser. Enable hardware acceleration to run the 3D Sandbox.';
       document.body.appendChild(msg);
       throw err;
     }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, settings.dprCap));
-    renderer.setSize(container.clientWidth, container.clientHeight);
+
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, settings.dprCap));
+    renderer.setSize(initW, initH);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.1;
+    renderer.toneMappingExposure = 1.12;
     container.appendChild(renderer.domElement);
 
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(0, 1.5, 0);
+    controls.target.set(0, 1.8, 0);
     controls.enableDamping = true;
-    controls.dampingFactor = 0.06;
-    controls.maxPolarAngle = Math.PI / 2 - 0.04;
+    controls.dampingFactor = 0.065;
+    controls.minDistance = 3;
+    controls.maxDistance = 32;
+    controls.maxPolarAngle = Math.PI / 2 - 0.03;
+    controls.update();
 
     // Lighting
-    const hemiLight = new THREE.HemisphereLight(0xddeeff, 0x222228, 0.7);
+    const hemiLight = new THREE.HemisphereLight(0xdce8ff, 0x20222a, 0.85);
     scene.add(hemiLight);
-    const dirLight = new THREE.DirectionalLight(0xffffff, 1.5);
-    dirLight.position.set(6, 12, 8);
+
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.65);
+    dirLight.position.set(6, 13, 8);
     dirLight.castShadow = true;
-    dirLight.shadow.mapSize.width = settings.shadowMapSize;
-    dirLight.shadow.mapSize.height = settings.shadowMapSize;
+    dirLight.shadow.mapSize.set(settings.shadowMapSize, settings.shadowMapSize);
     dirLight.shadow.camera.near = 1;
-    dirLight.shadow.camera.far = 60;
-    const shadowExtent = 8;
+    dirLight.shadow.camera.far = 45;
+    const shadowExtent = 9;
     dirLight.shadow.camera.left = -shadowExtent;
     dirLight.shadow.camera.right = shadowExtent;
     dirLight.shadow.camera.top = shadowExtent;
@@ -369,261 +669,334 @@
     dirLight.shadow.bias = -0.0005;
     scene.add(dirLight);
 
-    // Graceful error handling (no blocking alert dialogs)
+    const rimLight = new THREE.DirectionalLight(0x64b5ff, 0.45);
+    rimLight.position.set(-7, 5, -6);
+    scene.add(rimLight);
+
     window.addEventListener('error', (e) => {
-      const st = $('#hand-status');
-      if (st) st.textContent = 'Error: ' + (e.message || 'unknown');
+      setStatus(handStatus, 'Runtime notice: ' + (e.message || 'unknown error'), 'err');
     });
-    renderer.domElement.addEventListener('webglcontextlost', () => {
-      const st = $('#hand-status');
-      if (st) st.textContent = 'WebGL context lost. Reload the page to recover.';
+    renderer.domElement.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      setStatus(handStatus, 'WebGL context lost. Reload the page to recover.', 'err');
+      camDot.className = 'dot error';
     });
 
-    window.addEventListener('resize', () => {
-      camera.aspect = container.clientWidth / container.clientHeight;
+    function handleResize() {
+      const w = Math.max(container.clientWidth, 1);
+      const h = Math.max(container.clientHeight, 1);
+      camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      renderer.setSize(container.clientWidth, container.clientHeight);
-    });
+      renderer.setSize(w, h);
+    }
+    window.addEventListener('resize', handleResize);
+    if (window.ResizeObserver) {
+      new ResizeObserver(handleResize).observe(container);
+    }
 
-    // ============ physics world ============
+    // ============ Physics World & Arena Bounds ============
     const world = new CANNON.World({ gravity: new CANNON.Vec3(0, settings.gravity, 0) });
     world.broadphase = new CANNON.SAPBroadphase(world);
-    world.solver.iterations = 10;
+    world.solver.iterations = 12;
+    world.allowSleep = true;
+
     const defaultPhysMat = new CANNON.Material('default');
     const handPhysMat = new CANNON.Material('hand');
-    world.addContactMaterial(new CANNON.ContactMaterial(defaultPhysMat, defaultPhysMat, { friction: 0.45, restitution: 0.25 }));
-    world.addContactMaterial(new CANNON.ContactMaterial(handPhysMat, defaultPhysMat, { friction: 0.8, restitution: 0.1 }));
+    world.addContactMaterial(new CANNON.ContactMaterial(defaultPhysMat, defaultPhysMat, { friction: 0.42, restitution: 0.28 }));
+    world.addContactMaterial(new CANNON.ContactMaterial(handPhysMat, defaultPhysMat, { friction: 0.85, restitution: 0.08 }));
 
-    // Arena bounds
-    const ARENA = { x: 8, z: 8, yMin: 0, yMax: 6 };
+    const ARENA = { x: 7.0, z: 6.0, yMin: 0, yMax: 6.5 };
 
-    function addStaticWall(x, z, hx, hz, hy) {
+    // Floor
+    const groundBody = new CANNON.Body({
+      type: CANNON.Body.STATIC,
+      shape: new CANNON.Plane(),
+      material: defaultPhysMat
+    });
+    groundBody.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
+    world.addBody(groundBody);
+
+    // Invisible containment walls & ceiling
+    function addStaticBox(x, y, z, hx, hy, hz) {
       const b = new CANNON.Body({
         type: CANNON.Body.STATIC,
         shape: new CANNON.Box(new CANNON.Vec3(hx, hy, hz)),
-        position: new CANNON.Vec3(x, hy / 2, z)
+        position: new CANNON.Vec3(x, y, z),
+        material: defaultPhysMat
       });
       world.addBody(b);
+      return b;
     }
-    // floor
-    const groundBody = new CANNON.Body({ type: CANNON.Body.STATIC, shape: new CANNON.Plane(), material: defaultPhysMat });
-    groundBody.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
-    world.addBody(groundBody);
-    // invisible walls + ceiling so objects never tunnel away
-    addStaticWall(-ARENA.x, 0, 0.1, ARENA.z, ARENA.yMax);
-    addStaticWall(ARENA.x, 0, 0.1, ARENA.z, ARENA.yMax);
-    addStaticWall(0, -ARENA.z, ARENA.x, 0.1, ARENA.yMax);
-    addStaticWall(0, ARENA.z, ARENA.x, 0.1, ARENA.yMax);
-    const ceilBody = new CANNON.Body({ type: CANNON.Body.STATIC, shape: new CANNON.Box(new CANNON.Vec3(ARENA.x, 0.1, ARENA.z)), position: new CANNON.Vec3(0, ARENA.yMax + 0.05, 0) });
-    world.addBody(ceilBody);
+    const wallT = 0.25;
+    const wallH = (ARENA.yMax - ARENA.yMin) / 2;
+    addStaticBox(-ARENA.x - wallT, wallH, 0, wallT, wallH, ARENA.z + wallT * 2);
+    addStaticBox(ARENA.x + wallT, wallH, 0, wallT, wallH, ARENA.z + wallT * 2);
+    addStaticBox(0, wallH, -ARENA.z - wallT, ARENA.x + wallT * 2, wallH, wallT);
+    addStaticBox(0, wallH, ARENA.z + wallT, ARENA.x + wallT * 2, wallH, wallT);
+    addStaticBox(0, ARENA.yMax + wallT, 0, ARENA.x + wallT * 2, wallT, ARENA.z + wallT * 2);
 
-    // Visual ground + grid
-    const groundGeo = new THREE.PlaneGeometry(30, 30);
-    const groundMat = new THREE.MeshStandardMaterial({ color: 0x1c1c22, roughness: 0.85, metalness: 0.1 });
+    // Visual floor, grid & bounds
+    const groundGeo = new THREE.PlaneGeometry(36, 36);
+    const groundMat = new THREE.MeshStandardMaterial({ color: 0x171920, roughness: 0.88, metalness: 0.08 });
     const groundMesh = new THREE.Mesh(groundGeo, groundMat);
     groundMesh.rotation.x = -Math.PI / 2;
     groundMesh.receiveShadow = true;
     scene.add(groundMesh);
-    const grid = new THREE.GridHelper(30, 30, 0x33333e, 0x24242c);
+
+    const grid = new THREE.GridHelper(ARENA.x * 2, 28, 0x3b4052, 0x222530);
     grid.position.y = 0.005;
     scene.add(grid);
 
-    // Arena bounds wireframe (toggled with G)
     const arenaBoundsHelper = new THREE.LineSegments(
       new THREE.EdgesGeometry(new THREE.BoxGeometry(ARENA.x * 2, ARENA.yMax - ARENA.yMin, ARENA.z * 2)),
-      new THREE.LineBasicMaterial({ color: 0x555566 })
+      new THREE.LineBasicMaterial({ color: 0x454a5e, transparent: true, opacity: 0.55 })
     );
     arenaBoundsHelper.position.set(0, (ARENA.yMin + ARENA.yMax) / 2, 0);
     scene.add(arenaBoundsHelper);
-    let showGrid = true;
-    let showBounds = true;
+
+    // Interaction Volume Cage & Z-Depth Guides
+    const INTERACTION_BOUNDS = { x: 4.5, yMin: 0.4, yMax: 5.0, zMin: -3.2, zMax: 3.2 };
+    const cageHelper = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(
+        INTERACTION_BOUNDS.x * 2,
+        INTERACTION_BOUNDS.yMax - INTERACTION_BOUNDS.yMin,
+        INTERACTION_BOUNDS.zMax - INTERACTION_BOUNDS.zMin
+      )),
+      new THREE.LineBasicMaterial({ color: 0x0a84ff, transparent: true, opacity: 0.45 })
+    );
+    cageHelper.position.set(0, (INTERACTION_BOUNDS.yMin + INTERACTION_BOUNDS.yMax) / 2, (INTERACTION_BOUNDS.zMin + INTERACTION_BOUNDS.zMax) / 2);
+    cageHelper.visible = false;
+    scene.add(cageHelper);
+
+    const depthGuidesGroup = new THREE.Group();
+    depthGuidesGroup.visible = false;
+    for (let z = -3; z <= 3; z += 1.5) {
+      const pts = [
+        new THREE.Vector3(-INTERACTION_BOUNDS.x, 0.02, z),
+        new THREE.Vector3(INTERACTION_BOUNDS.x, 0.02, z)
+      ];
+      const line = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(pts),
+        new THREE.LineBasicMaterial({ color: z === 0 ? 0x30d158 : 0x246b44, transparent: true, opacity: z === 0 ? 0.7 : 0.35 })
+      );
+      depthGuidesGroup.add(line);
+      const tick = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(-INTERACTION_BOUNDS.x, 0.02, z),
+          new THREE.Vector3(-INTERACTION_BOUNDS.x, 2.5, z)
+        ]),
+        new THREE.LineBasicMaterial({ color: 0x30d158, transparent: true, opacity: 0.25 })
+      );
+      depthGuidesGroup.add(tick);
+    }
+    scene.add(depthGuidesGroup);
+
     function toggleGridBounds() {
-      showGrid = !showGrid;
-      grid.visible = showGrid;
-      showBounds = !showBounds;
-      arenaBoundsHelper.visible = showBounds;
+      settings.showGridBounds = !settings.showGridBounds;
+      grid.visible = settings.showGridBounds;
+      arenaBoundsHelper.visible = settings.showGridBounds;
+      const btn = $('#btn-grid-bounds');
+      if (btn) {
+        btn.textContent = 'Grid/Bounds: ' + (settings.showGridBounds ? 'On' : 'Off');
+        btn.classList.toggle('toggled', settings.showGridBounds);
+      }
     }
 
-    // ============ objects ============
+    // ============ Collider Debug Wireframe Helper ============
+    const debugWireMat = new THREE.LineBasicMaterial({ color: 0x30d158, transparent: true, opacity: 0.75 });
+    function buildBodyDebugMesh(body) {
+      const group = new THREE.Group();
+      group.visible = settings.wireframeDebug;
+      for (let i = 0; i < body.shapes.length; i++) {
+        const s = body.shapes[i];
+        const off = body.shapeOffsets[i];
+        const quat = body.shapeOrientations[i];
+        let geom = null;
+        if (s instanceof CANNON.Box) {
+          geom = new THREE.BoxGeometry(s.halfExtents.x * 2, s.halfExtents.y * 2, s.halfExtents.z * 2);
+        } else if (s instanceof CANNON.Sphere) {
+          geom = new THREE.SphereGeometry(s.radius, 12, 10);
+        } else if (s instanceof CANNON.Cylinder) {
+          geom = new THREE.CylinderGeometry(s.radiusTop, s.radiusBottom, s.height, 14);
+        } else if (s instanceof CANNON.ConvexPolyhedron) {
+          const verts = [];
+          for (const f of s.faces) {
+            for (let k = 1; k < f.length - 1; k++) {
+              const a = s.vertices[f[0]], b = s.vertices[f[k]], c = s.vertices[f[k + 1]];
+              verts.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+            }
+          }
+          geom = new THREE.BufferGeometry();
+          geom.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+        }
+        if (geom) {
+          const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geom), debugWireMat);
+          geom.dispose();
+          if (off) edges.position.set(off.x, off.y, off.z);
+          if (quat) edges.quaternion.set(quat.x, quat.y, quat.z, quat.w);
+          group.add(edges);
+        }
+      }
+      return group;
+    }
+
+    // ============ Physics Objects Management ============
     const dynamicObjects = [];
+    let activeObject = null;
+    let nextObjectId = 1;
+
     function updateObjCount() {
       $('#hud-obj-count').textContent = String(dynamicObjects.length);
     }
-    function addPhysicsObject(mesh, shape, mass, pos) {
-      mesh.traverse((child) => {
-        if (child.isMesh) { child.castShadow = true; child.receiveShadow = true; }
-      });
-      scene.add(mesh);
-      const body = new CANNON.Body({
-        mass,
-        position: new CANNON.Vec3(pos.x, pos.y, pos.z),
-        material: defaultPhysMat,
-        linearDamping: 0.05,
-        angularDamping: 0.05
-      });
-      if (Array.isArray(shape)) {
-        for (const s of shape) body.addShape(s.shape, s.offset);
-      } else if (shape) {
-        body.addShape(shape);
-      }
-      world.addBody(body);
-      dynamicObjects.push({ mesh, body });
-      updateObjCount();
-      return { mesh, body };
-    }
 
-    // Presets
-    const palette = [0x0a84ff, 0x30d158, 0xff9f0a, 0xff453a, 0xbf5af2, 0x64d2ff];
-    function randomColor() { return palette[Math.floor(Math.random() * palette.length)]; }
-    function spawnPreset(type, pos) {
-      const mat = new THREE.MeshStandardMaterial({ color: randomColor(), roughness: 0.35, metalness: 0.15 });
-      if (type === 'box') {
-        const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 0.9), mat);
-        addPhysicsObject(mesh, new CANNON.Box(new CANNON.Vec3(0.45, 0.45, 0.45)), 1, pos);
-      } else if (type === 'sphere') {
-        const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.48, 28, 28), mat);
-        addPhysicsObject(mesh, new CANNON.Sphere(0.48), 1, pos);
-      } else if (type === 'cylinder') {
-        const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 1, 24), mat);
-        addPhysicsObject(mesh, new CANNON.Cylinder(0.45, 0.45, 1, 16), 1, pos);
-      } else if (type === 'torus') {
-        const mesh = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.16, 16, 32), mat);
-        addPhysicsObject(mesh, new CANNON.Cylinder(0.56, 0.56, 0.32, 16), 1, pos);
-      }
-    }
-
-    $('#btn-add-preset').addEventListener('click', () => {
-      const type = $('#preset-select').value;
-      spawnPreset(type, { x: rand(-1, 1), y: 5, z: rand(-1, 1) });
-    });
-    $('#btn-spawn-stack').addEventListener('click', () => {
-      const rows = 3;
-      for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < rows - r; c++) {
-          const x = (c - (rows - r - 1) / 2) * 0.95;
-          const y = 0.5 + r * 0.92;
-          spawnPreset('box', { x, y, z: 0 });
-        }
-      }
-    });
-
-    // ============ object actions ============
-    let activeObject = null;
-    function setActiveObject(obj) { activeObject = obj; }
-
-    function cloneShape(shape) {
-      if (!shape) return null;
-      if (shape.type === 'Box') return new CANNON.Box(new CANNON.Vec3(shape.halfExtents.x, shape.halfExtents.y, shape.halfExtents.z));
-      if (shape.type === 'Sphere') return new CANNON.Sphere(shape.radius);
-      if (shape.type === 'Cylinder') return new CANNON.Cylinder(shape.radiusTop, shape.radiusBottom, shape.height, shape.segments);
-      return null;
-    }
-
-    function duplicateObject(entry) {
-      if (!entry) return null;
-      const newMesh = entry.mesh.clone();
-      newMesh.position.copy(entry.mesh.position);
-      const newBody = new CANNON.Body({
-        mass: entry.body.mass,
-        position: entry.body.position.clone(),
-        material: entry.body.material,
-        linearDamping: entry.body.linearDamping,
-        angularDamping: entry.body.angularDamping
-      });
-      const srcShape = (entry.body.shapes && entry.body.shapes[0]) ? entry.body.shapes[0] : null;
-      const cloned = cloneShape(srcShape);
-      if (cloned) newBody.addShape(cloned);
-      world.addBody(newBody);
-      scene.add(newMesh);
-      dynamicObjects.push({ mesh: newMesh, body: newBody });
-      updateObjCount();
-      return { mesh: newMesh, body: newBody };
-    }
-
-    function setFrozen(entry, frozen) {
-      entry.frozen = frozen;
-      if (frozen) {
-        entry.body.type = CANNON.Body.STATIC;
-        entry.body.velocity.set(0, 0, 0);
-        entry.body.angularVelocity.set(0, 0, 0);
-      } else {
-        entry.body.type = CANNON.Body.DYNAMIC;
-      }
-    }
-
-    function applyImpulse(entry, strength) {
-      const v = new CANNON.Vec3(rand(-1, 1) * strength, rand(-1, 1) * strength, rand(-1, 1) * strength);
-      entry.body.velocity.add(v);
-    }
-
-    function explodeObject(entry) {
-      entry.mesh.updateMatrixWorld(true);
+    function setObjectEmissive(entry, hex, intensity) {
+      if (!entry || !entry.mesh) return;
       entry.mesh.traverse((o) => {
-        if (o.isMesh && o.geometry && o.geometry.attributes && o.geometry.attributes.position) {
-          const pos = o.geometry.attributes.position;
-          for (let i = 0; i < pos.count; i++) {
-            const v = new THREE.Vector3().fromBufferAttribute(pos, i);
-            v.addScaledVector(new THREE.Vector3(rand(-0.5, 0.5), rand(-0.5, 0.5), rand(-0.5, 0.5)), 0.4);
-            pos.setXYZ(i, v.x, v.y, v.z);
-          }
-          pos.needsUpdate = true;
-          o.geometry.computeBoundingSphere();
-        }
-      });
-    }
-
-    function gravityWell(x, y, z) {
-      for (const entry of dynamicObjects) {
-        if (entry.frozen) continue;
-        const p = entry.body.position;
-        const dx = x - p.x, dy = y - p.y, dz = z - p.z;
-        const dist = Math.hypot(dx, dy, dz) || 1;
-        entry.body.velocity.add(new CANNON.Vec3((dx / dist) * 2, (dy / dist) * 2, (dz / dist) * 2));
-      }
-    }
-
-    function disposeObject(entry) {
-      entry.mesh.traverse((o) => {
-        if (o.isMesh) {
-          if (o.geometry) o.geometry.dispose();
-          if (o.material) {
-            const mats = Array.isArray(o.material) ? o.material : [o.material];
-            for (const m of mats) {
-              if (m.map) m.map.dispose();
-              if (m.normalMap) m.normalMap.dispose();
-              if (m.roughnessMap) m.roughnessMap.dispose();
-              if (m.metalnessMap) m.metalnessMap.dispose();
-              if (m.aoMap) m.aoMap.dispose();
-              if (m.emissiveMap) m.emissiveMap.dispose();
-              m.dispose();
+        if (o.isMesh && o.material) {
+          const mats = Array.isArray(o.material) ? o.material : [o.material];
+          for (const m of mats) {
+            if (m.emissive) {
+              m.emissive.setHex(hex);
+              m.emissiveIntensity = intensity;
             }
           }
         }
       });
     }
 
-    function removeObject(entry) {
-      if (!entry) return;
-      if (entry.grabTargets) {
-        for (const r of entry.grabTargets) { r.palmGrab = null; r.grabTarget = null; }
-        delete entry.grabTargets;
+    function setActiveObject(entry) {
+      if (activeObject && activeObject !== entry) {
+        setObjectEmissive(activeObject, 0x000000, 0);
       }
-      scene.remove(entry.mesh);
-      world.removeBody(entry.body);
-      const idx = dynamicObjects.indexOf(entry);
-      if (idx >= 0) dynamicObjects.splice(idx, 1);
-      updateObjCount();
+      activeObject = entry;
+      if (activeObject) {
+        setObjectEmissive(activeObject, 0x0a84ff, 0.25);
+        $('#hud-selected').textContent = activeObject.label || `#${activeObject.id}`;
+        const fbtn = $('#btn-freeze');
+        if (fbtn) {
+          fbtn.textContent = 'Freeze: ' + (activeObject.frozen ? 'On' : 'Off');
+          fbtn.classList.toggle('toggled', !!activeObject.frozen);
+        }
+      } else {
+        $('#hud-selected').textContent = 'None';
+        const fbtn = $('#btn-freeze');
+        if (fbtn) { fbtn.textContent = 'Freeze: Off'; fbtn.classList.remove('toggled'); }
+      }
     }
 
-    function readdObject(entry) {
-      if (!entry || dynamicObjects.includes(entry)) return;
-      scene.add(entry.mesh);
-      world.addBody(entry.body);
+    function addPhysicsObject(mesh, shapes, mass, pos, label = 'Object') {
+      mesh.traverse((child) => {
+        if (child.isMesh) {
+          child.castShadow = true;
+          child.receiveShadow = true;
+          if (child.material) {
+            const mats = Array.isArray(child.material) ? child.material : [child.material];
+            for (const m of mats) {
+              if (!m.emissive) m.emissive = new THREE.Color(0x000000);
+            }
+          }
+        }
+      });
+      mesh.position.set(pos.x, pos.y, pos.z);
+      scene.add(mesh);
+
+      const body = new CANNON.Body({
+        mass,
+        position: new CANNON.Vec3(pos.x, pos.y, pos.z),
+        material: defaultPhysMat,
+        linearDamping: 0.04,
+        angularDamping: 0.06,
+        sleepSpeedLimit: 0.12,
+        sleepTimeLimit: 1.0
+      });
+
+      if (Array.isArray(shapes)) {
+        for (const s of shapes) {
+          body.addShape(s.shape, s.offset || new CANNON.Vec3(), s.orientation || new CANNON.Quaternion());
+        }
+      } else if (shapes) {
+        body.addShape(shapes);
+      }
+
+      const debugGroup = buildBodyDebugMesh(body);
+      mesh.add(debugGroup);
+
+      world.addBody(body);
+      const entry = {
+        id: nextObjectId++,
+        label,
+        mesh,
+        body,
+        debugGroup,
+        baseMass: mass,
+        frozen: false,
+        pulseTimer: 0
+      };
       dynamicObjects.push(entry);
       updateObjCount();
+      setActiveObject(entry);
+      return entry;
     }
 
-    // History (undo/redo)
+    const palette = [0x0a84ff, 0x30d158, 0xff9f0a, 0xff453a, 0xbf5af2, 0x64d2ff, 0xffd60a];
+    function randomColor() { return palette[Math.floor(Math.random() * palette.length)]; }
+
+    function spawnPreset(type, pos) {
+      const mat = new THREE.MeshStandardMaterial({ color: randomColor(), roughness: 0.34, metalness: 0.14 });
+      if (type === 'box') {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.85, 0.85), mat);
+        return addPhysicsObject(mesh, new CANNON.Box(new CANNON.Vec3(0.425, 0.425, 0.425)), 1.0, pos, 'Cube');
+      } else if (type === 'sphere') {
+        const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.46, 28, 24), mat);
+        return addPhysicsObject(mesh, new CANNON.Sphere(0.46), 1.0, pos, 'Sphere');
+      } else if (type === 'cylinder') {
+        const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.0, 24), mat);
+        return addPhysicsObject(mesh, new CANNON.Cylinder(0.42, 0.42, 1.0, 16), 1.1, pos, 'Cylinder');
+      } else if (type === 'torus') {
+        const mesh = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.16, 16, 32), mat);
+        // Rotate collider cylinder to lie flat in XY plane like TorusGeometry
+        const q = new CANNON.Quaternion();
+        q.setFromEuler(Math.PI / 2, 0, 0);
+        return addPhysicsObject(mesh, [{ shape: new CANNON.Cylinder(0.58, 0.58, 0.32, 16), orientation: q }], 1.0, pos, 'Torus');
+      } else if (type === 'compound') {
+        const group = new THREE.Group();
+        const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 1.1, 16), mat);
+        bar.rotation.z = Math.PI / 2;
+        const capL = new THREE.Mesh(new THREE.SphereGeometry(0.26, 20, 16), mat);
+        capL.position.x = -0.55;
+        const capR = new THREE.Mesh(new THREE.SphereGeometry(0.26, 20, 16), mat);
+        capR.position.x = 0.55;
+        group.add(bar, capL, capR);
+        const qBar = new CANNON.Quaternion();
+        qBar.setFromEuler(0, 0, Math.PI / 2);
+        return addPhysicsObject(group, [
+          { shape: new CANNON.Cylinder(0.09, 0.09, 1.1, 12), orientation: qBar },
+          { shape: new CANNON.Sphere(0.26), offset: new CANNON.Vec3(-0.55, 0, 0) },
+          { shape: new CANNON.Sphere(0.26), offset: new CANNON.Vec3(0.55, 0, 0) }
+        ], 1.5, pos, 'Dumbbell');
+      }
+      return null;
+    }
+
+    // Seed initial scene with a crisp playable stack
+    function spawnPyramid(baseZ = 0) {
+      const created = [];
+      const rows = 3;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < rows - r; c++) {
+          const x = (c - (rows - r - 1) / 2) * 0.9;
+          const y = 0.45 + r * 0.88;
+          const entry = spawnPreset('box', { x, y, z: baseZ });
+          if (entry) created.push(entry);
+        }
+      }
+      return created;
+    }
+    spawnPyramid(-0.5);
+    spawnPreset('sphere', { x: -1.8, y: 1.5, z: 0.6 });
+    spawnPreset('compound', { x: 1.8, y: 1.6, z: 0.5 });
+
+    // ============ History / Undo / Redo ============
     const undoStack = [];
     const redoStack = [];
     function pushHistory(undoFn, redoFn) {
@@ -637,37 +1010,1358 @@
     }
     function redoAction() {
       const a = redoStack.pop();
-      if (a) { undoStack.push(a); a.redo(); }
+      if (a) { a.redo(); undoStack.push(a); }
     }
-    $('#btn-undo').addEventListener('click', undoAction);
-    $('#btn-redo').addEventListener('click', redoAction);
 
-    // ============ gravity control ============
-    function setGravityValue(v) {
-      settings.gravity = v;
-      world.gravity.y = v;
+    function cloneCannonShape(s) {
+      if (!s) return null;
+      if (s instanceof CANNON.Box) return new CANNON.Box(s.halfExtents.clone());
+      if (s instanceof CANNON.Sphere) return new CANNON.Sphere(s.radius);
+      if (s instanceof CANNON.Cylinder) return new CANNON.Cylinder(s.radiusTop, s.radiusBottom, s.height, s.numSegments);
+      if (s instanceof CANNON.ConvexPolyhedron) {
+        return new CANNON.ConvexPolyhedron({
+          vertices: s.vertices.map((v) => v.clone()),
+          faces: s.faces.map((f) => [...f])
+        });
+      }
+      return null;
     }
-    $('#gravity-slider').addEventListener('input', (e) => setGravityValue(parseFloat(e.target.value)));
-    $('#g-std').addEventListener('click', () => { world.gravity.set(0, -9.82, 0); setGravityValue(-9.82); });
-    $('#g-zero').addEventListener('click', () => { world.gravity.set(0, 0, 0); setGravityValue(0); });
-    $('#g-x').addEventListener('click', () => { settings.gravityX = -9.82; world.gravity.set(settings.gravityX, 0, 0); });
-    $('#g-z').addEventListener('click', () => { settings.gravityZ = -9.82; world.gravity.set(0, 0, settings.gravityZ); });
 
-    // ============ pause / step ============
+    function cloneMeshDeep(src) {
+      const cloned = src.clone(true);
+      cloned.traverse((o) => {
+        if (o.isMesh) {
+          if (o.geometry) o.geometry = o.geometry.clone();
+          if (o.material) {
+            o.material = Array.isArray(o.material)
+              ? o.material.map((m) => m.clone())
+              : o.material.clone();
+          }
+        }
+      });
+      return cloned;
+    }
+
+    function duplicateObject(entry) {
+      if (!entry) return null;
+      // Clone only non-debug children so we rebuild a fresh debug wireframe
+      const cloneRoot = new THREE.Group();
+      for (const ch of entry.mesh.children) {
+        if (ch !== entry.debugGroup) cloneRoot.add(cloneMeshDeep(ch));
+      }
+      const meshToUse = (entry.mesh instanceof THREE.Mesh && entry.mesh.children.length <= 1)
+        ? (() => {
+            const m = new THREE.Mesh(entry.mesh.geometry.clone(), Array.isArray(entry.mesh.material) ? entry.mesh.material.map(x => x.clone()) : entry.mesh.material.clone());
+            return m;
+          })()
+        : cloneRoot;
+
+      const shapes = [];
+      for (let i = 0; i < entry.body.shapes.length; i++) {
+        const cs = cloneCannonShape(entry.body.shapes[i]);
+        if (cs) {
+          shapes.push({
+            shape: cs,
+            offset: entry.body.shapeOffsets[i] ? entry.body.shapeOffsets[i].clone() : new CANNON.Vec3(),
+            orientation: entry.body.shapeOrientations[i] ? entry.body.shapeOrientations[i].clone() : new CANNON.Quaternion()
+          });
+        }
+      }
+      const p = entry.body.position;
+      const dup = addPhysicsObject(meshToUse, shapes, entry.baseMass, { x: p.x + 0.4, y: p.y + 0.9, z: p.z }, entry.label + ' Copy');
+      dup.mesh.scale.copy(entry.mesh.scale);
+      return dup;
+    }
+
+    function setFrozen(entry, frozen) {
+      if (!entry) return;
+      entry.frozen = frozen;
+      if (frozen) {
+        entry.body.type = CANNON.Body.STATIC;
+        entry.body.mass = 0;
+        entry.body.updateMassProperties();
+        entry.body.velocity.set(0, 0, 0);
+        entry.body.angularVelocity.set(0, 0, 0);
+      } else {
+        entry.body.type = CANNON.Body.DYNAMIC;
+        entry.body.mass = entry.baseMass;
+        entry.body.updateMassProperties();
+        entry.body.wakeUp();
+      }
+      if (entry === activeObject) setActiveObject(entry);
+    }
+
+    function disposeMeshTree(root) {
+      root.traverse((o) => {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) {
+          const mats = Array.isArray(o.material) ? o.material : [o.material];
+          for (const m of mats) {
+            if (m.map) m.map.dispose();
+            if (m.normalMap) m.normalMap.dispose();
+            if (m.roughnessMap) m.roughnessMap.dispose();
+            if (m.metalnessMap) m.metalnessMap.dispose();
+            if (m.aoMap) m.aoMap.dispose();
+            if (m.emissiveMap) m.emissiveMap.dispose();
+            m.dispose();
+          }
+        }
+      });
+    }
+
+    function removeObject(entry) {
+      if (!entry) return;
+      releaseAnyGrabOn(entry);
+      scene.remove(entry.mesh);
+      world.removeBody(entry.body);
+      const idx = dynamicObjects.indexOf(entry);
+      if (idx >= 0) dynamicObjects.splice(idx, 1);
+      if (activeObject === entry) setActiveObject(dynamicObjects[dynamicObjects.length - 1] || null);
+      updateObjCount();
+    }
+
+    function readdObject(entry) {
+      if (!entry || dynamicObjects.includes(entry)) return;
+      scene.add(entry.mesh);
+      world.addBody(entry.body);
+      dynamicObjects.push(entry);
+      updateObjCount();
+      setActiveObject(entry);
+    }
+
+    function resetScene() {
+      releaseAllGrabs();
+      for (const entry of dynamicObjects) {
+        scene.remove(entry.mesh);
+        world.removeBody(entry.body);
+        disposeMeshTree(entry.mesh);
+      }
+      dynamicObjects.length = 0;
+      undoStack.length = 0;
+      redoStack.length = 0;
+      setActiveObject(null);
+      updateObjCount();
+    }
+
+    // ============ Click-to-Select Raycasting ============
+    const raycaster = new THREE.Raycaster();
+    const pointerNDC = new THREE.Vector2();
+    let pointerDownPos = { x: 0, y: 0 };
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      pointerDownPos = { x: e.clientX, y: e.clientY };
+    });
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      if (Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > 5) return;
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointerNDC, camera);
+      const meshes = dynamicObjects.map((d) => d.mesh);
+      const hits = raycaster.intersectObjects(meshes, true);
+      if (hits.length > 0) {
+        let obj = hits[0].object;
+        while (obj && obj.parent !== scene) obj = obj.parent;
+        const found = dynamicObjects.find((d) => d.mesh === obj);
+        if (found) {
+          setActiveObject(found);
+          playTone(520, 0.04, 0.08);
+        }
+      }
+    });
+
+    // ============ 3D Model Import (.glb, .gltf, .obj) ============
+    const gltfLoader = new GLTFLoader();
+    const objLoader = new OBJLoader();
+    const fileImport = $('#file-import');
+    const importStatus = $('#import-status');
+    const importProgress = $('#import-progress');
+
+    function buildColliderShapesFromGroup(root) {
+      root.updateMatrixWorld(true);
+      const shapes = [];
+      const rootInv = new THREE.Matrix4().copy(root.matrixWorld).invert();
+
+      root.traverse((child) => {
+        if (!child.isMesh || !child.geometry) return;
+        child.geometry.computeBoundingBox();
+        const bb = child.geometry.boundingBox;
+        if (!bb || bb.isEmpty()) return;
+
+        // Transform mesh local bounding box into root local space
+        const worldBox = bb.clone().applyMatrix4(child.matrixWorld).applyMatrix4(rootInv);
+        const size = worldBox.getSize(new THREE.Vector3());
+        const center = worldBox.getCenter(new THREE.Vector3());
+        if (size.x < 0.02 && size.y < 0.02 && size.z < 0.02) return;
+
+        shapes.push({
+          shape: new CANNON.Box(new CANNON.Vec3(Math.max(0.05, size.x * 0.5), Math.max(0.05, size.y * 0.5), Math.max(0.05, size.z * 0.5))),
+          offset: new CANNON.Vec3(center.x, center.y, center.z)
+        });
+      });
+
+      // Fallback or simplify if model has dozens of sub-meshes: try single convex hull or merged box
+      if (shapes.length === 0 || shapes.length > 18) {
+        const points = [];
+        root.traverse((child) => {
+          if (!child.isMesh || !child.geometry || !child.geometry.attributes.position) return;
+          const pos = child.geometry.attributes.position;
+          const m = new THREE.Matrix4().multiplyMatrices(rootInv, child.matrixWorld);
+          const stride = Math.max(1, Math.floor(pos.count / 120));
+          for (let i = 0; i < pos.count; i += stride) {
+            points.push(new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(m));
+          }
+        });
+        if (points.length >= 4) {
+          try {
+            const hullGeo = new ConvexGeometry(points.slice(0, 160));
+            const hPos = hullGeo.attributes.position;
+            const verts = [];
+            const vertMap = new Map();
+            const faces = [];
+            for (let i = 0; i < hPos.count; i += 3) {
+              const faceIdx = [];
+              for (let k = 0; k < 3; k++) {
+                const vx = +hPos.getX(i + k).toFixed(3);
+                const vy = +hPos.getY(i + k).toFixed(3);
+                const vz = +hPos.getZ(i + k).toFixed(3);
+                const key = `${vx},${vy},${vz}`;
+                let idx = vertMap.get(key);
+                if (idx === undefined) {
+                  idx = verts.length;
+                  verts.push(new CANNON.Vec3(vx, vy, vz));
+                  vertMap.set(key, idx);
+                }
+                faceIdx.push(idx);
+              }
+              if (faceIdx[0] !== faceIdx[1] && faceIdx[1] !== faceIdx[2] && faceIdx[0] !== faceIdx[2]) {
+                faces.push(faceIdx);
+              }
+            }
+            hullGeo.dispose();
+            if (verts.length >= 4 && faces.length >= 4) {
+              return [{ shape: new CANNON.ConvexPolyhedron({ vertices: verts, faces }), offset: new CANNON.Vec3() }];
+            }
+          } catch (_) {}
+        }
+        const totalBox = new THREE.Box3().setFromObject(root);
+        const s = totalBox.getSize(new THREE.Vector3());
+        return [{
+          shape: new CANNON.Box(new CANNON.Vec3(Math.max(0.15, s.x * 0.5), Math.max(0.15, s.y * 0.5), Math.max(0.15, s.z * 0.5))),
+          offset: new CANNON.Vec3()
+        }];
+      }
+      return shapes;
+    }
+
+    fileImport.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      const ext = file.name.split('.').pop().toLowerCase();
+      setStatus(importStatus, `Loading ${file.name}...`);
+      importProgress.textContent = '';
+
+      const onModelLoaded = (rawRoot) => {
+        try {
+          const box = new THREE.Box3().setFromObject(rawRoot);
+          const size = box.getSize(new THREE.Vector3());
+          const center = box.getCenter(new THREE.Vector3());
+          const maxDim = Math.max(size.x, size.y, size.z) || 1;
+          const scale = 1.35 / maxDim;
+
+          rawRoot.scale.multiplyScalar(scale);
+          rawRoot.position.sub(center.multiplyScalar(scale));
+
+          const wrapper = new THREE.Group();
+          wrapper.add(rawRoot);
+          const shapes = buildColliderShapesFromGroup(wrapper);
+          const entry = addPhysicsObject(wrapper, shapes, 1.5, { x: 0, y: 4.2, z: 0 }, file.name.replace(/\.[^.]+$/, ''));
+          pushHistory(() => removeObject(entry), () => readdObject(entry));
+          setStatus(importStatus, `Loaded ${file.name} (${shapes.length} collider shape${shapes.length > 1 ? 's' : ''})`, 'ok');
+          playTone(620, 0.08, 0.12);
+        } catch (err) {
+          setStatus(importStatus, `Failed to process model: ${err.message || err}`, 'err');
+        } finally {
+          importProgress.textContent = '';
+          URL.revokeObjectURL(url);
+          fileImport.value = '';
+        }
+      };
+
+      const onProgress = (xhr) => {
+        if (xhr.total > 0) {
+          importProgress.textContent = `Progress: ${Math.min(100, Math.round((xhr.loaded / xhr.total) * 100))}%`;
+        }
+      };
+      const onError = (err) => {
+        setStatus(importStatus, `Load error: ${err?.message || 'Unable to parse file'}`, 'err');
+        importProgress.textContent = '';
+        URL.revokeObjectURL(url);
+        fileImport.value = '';
+      };
+
+      if (ext === 'glb' || ext === 'gltf') gltfLoader.load(url, (g) => onModelLoaded(g.scene), onProgress, onError);
+      else if (ext === 'obj') objLoader.load(url, (o) => onModelLoaded(o), onProgress, onError);
+      else {
+        setStatus(importStatus, 'Unsupported format. Use .glb, .gltf, or .obj.', 'err');
+        URL.revokeObjectURL(url);
+        fileImport.value = '';
+      }
+    });
+
+    // ============ White-Background Scanner (Calibrated Luma/Chroma + Connected Components + Extruded Contour) ============
+    const scanCanvas = $('#scan-canvas');
+    const scanCtx = scanCanvas.getContext('2d', { willReadFrequently: true });
+    let calibratedBg = { r: 235, g: 235, b: 235, luma: 235, ready: false };
+
+    $('#scan-sens').addEventListener('input', (e) => {
+      $('#scan-sens-val').textContent = e.target.value;
+    });
+
+    $('#btn-scan-calibrate').addEventListener('click', () => {
+      const videoEl = $('#video-preview');
+      if (!videoEl || !videoEl.srcObject || videoEl.readyState < 2) {
+        setStatus($('#scan-status'), 'Start the camera first to calibrate background.', 'err');
+        return;
+      }
+      const sw = 160, sh = 120;
+      scanCanvas.width = sw;
+      scanCanvas.height = sh;
+      scanCtx.drawImage(videoEl, 0, 0, sw, sh);
+      const data = scanCtx.getImageData(0, 0, sw, sh).data;
+      let sr = 0, sg = 0, sb = 0, cnt = 0;
+      // Sample border & center evenly
+      for (let i = 0; i < data.length; i += 16) {
+        sr += data[i]; sg += data[i + 1]; sb += data[i + 2]; cnt++;
+      }
+      calibratedBg = {
+        r: sr / cnt,
+        g: sg / cnt,
+        b: sb / cnt,
+        luma: (0.299 * sr + 0.587 * sg + 0.114 * sb) / cnt,
+        ready: true
+      };
+      setStatus($('#scan-status'), `Calibrated white BG (avg luma ${Math.round(calibratedBg.luma)}). Hold object in front.`, 'ok');
+      playTone(660, 0.06, 0.1);
+    });
+
+    function extractLargestComponentContour(mask, w, h) {
+      const visited = new Uint8Array(w * h);
+      let bestPixels = [];
+      const queue = new Int32Array(w * h);
+      const dirs = [1, -1, w, -w];
+
+      for (let i = 0; i < w * h; i++) {
+        if (!mask[i] || visited[i]) continue;
+        let head = 0, tail = 0;
+        queue[tail++] = i;
+        visited[i] = 1;
+        const comp = [];
+        while (head < tail) {
+          const cur = queue[head++];
+          comp.push(cur);
+          const cx = cur % w, cy = (cur / w) | 0;
+          if (cx + 1 < w && mask[cur + 1] && !visited[cur + 1]) { visited[cur + 1] = 1; queue[tail++] = cur + 1; }
+          if (cx - 1 >= 0 && mask[cur - 1] && !visited[cur - 1]) { visited[cur - 1] = 1; queue[tail++] = cur - 1; }
+          if (cy + 1 < h && mask[cur + w] && !visited[cur + w]) { visited[cur + w] = 1; queue[tail++] = cur + w; }
+          if (cy - 1 >= 0 && mask[cur - w] && !visited[cur - w]) { visited[cur - w] = 1; queue[tail++] = cur - w; }
+        }
+        if (comp.length > bestPixels.length) bestPixels = comp;
+      }
+      if (bestPixels.length < 35) return null;
+
+      const bestMask = new Uint8Array(w * h);
+      let minX = w, maxX = 0, minY = h, maxY = 0;
+      for (const idx of bestPixels) {
+        bestMask[idx] = 1;
+        const x = idx % w, y = (idx / w) | 0;
+        if (x < minX) minX = x; if (x > maxX) maxX = x;
+        if (y < minY) minY = y; if (y > maxY) maxY = y;
+      }
+
+      // Trace outer boundary via Moore neighborhood
+      let startX = -1, startY = -1;
+      outer: for (let y = minY; y <= maxY; y++) {
+        for (let x = minX; x <= maxX; x++) {
+          if (bestMask[y * w + x]) { startX = x; startY = y; break outer; }
+        }
+      }
+      if (startX < 0) return null;
+
+      const moore = [[-1,0],[-1,-1],[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1]];
+      const contour = [];
+      let cx = startX, cy = startY, dir = 0, steps = 0;
+      const maxSteps = w * h;
+      do {
+        contour.push({ x: cx, y: cy });
+        let found = false;
+        const startCheck = (dir + 6) % 8;
+        for (let k = 0; k < 8; k++) {
+          const nd = (startCheck + k) % 8;
+          const nx = cx + moore[nd][0], ny = cy + moore[nd][1];
+          if (nx >= 0 && nx < w && ny >= 0 && ny < h && bestMask[ny * w + nx]) {
+            cx = nx; cy = ny; dir = nd; found = true; break;
+          }
+        }
+        if (!found) break;
+        steps++;
+      } while ((cx !== startX || cy !== startY) && steps < maxSteps);
+
+      if (contour.length < 6) return null;
+
+      // Subsample & apply 2 passes of Chaikin corner smoothing
+      let pts = [];
+      const step = Math.max(1, Math.floor(contour.length / 40));
+      for (let i = 0; i < contour.length; i += step) pts.push(contour[i]);
+      for (let pass = 0; pass < 2; pass++) {
+        const next = [];
+        for (let i = 0; i < pts.length; i++) {
+          const p0 = pts[i], p1 = pts[(i + 1) % pts.length];
+          next.push({ x: p0.x * 0.75 + p1.x * 0.25, y: p0.y * 0.75 + p1.y * 0.25 });
+          next.push({ x: p0.x * 0.25 + p1.x * 0.75, y: p0.y * 0.25 + p1.y * 0.75 });
+        }
+        pts = next;
+      }
+
+      return { pts, bestMask, bestPixels, bounds: { minX, maxX, minY, maxY } };
+    }
+
+    $('#btn-scan').addEventListener('click', () => {
+      const videoEl = $('#video-preview');
+      if (!videoEl || !videoEl.srcObject || videoEl.readyState < 2) {
+        setStatus($('#scan-status'), 'Start the camera first to scan an object.', 'err');
+        return;
+      }
+      const sw = 128, sh = 96;
+      scanCanvas.width = sw;
+      scanCanvas.height = sh;
+      scanCtx.drawImage(videoEl, 0, 0, sw, sh);
+      const img = scanCtx.getImageData(0, 0, sw, sh);
+      const data = img.data;
+      const sens = parseFloat($('#scan-sens').value) || 34;
+
+      // Auto-estimate background from border if user hasn't calibrated
+      let bgR = calibratedBg.r, bgG = calibratedBg.g, bgB = calibratedBg.b, bgL = calibratedBg.luma;
+      if (!calibratedBg.ready) {
+        let br = 0, bg = 0, bb = 0, bc = 0;
+        for (let x = 0; x < sw; x++) {
+          for (const y of [0, 1, sh - 2, sh - 1]) {
+            const idx = (y * sw + x) * 4;
+            br += data[idx]; bg += data[idx + 1]; bb += data[idx + 2]; bc++;
+          }
+        }
+        bgR = br / bc; bgG = bg / bc; bgB = bb / bc;
+        bgL = 0.299 * bgR + 0.587 * bgG + 0.114 * bgB;
+      }
+
+      // Shadow-suppressed foreground mask (color distance + luma drop, ignoring mild neutral shadows)
+      const mask = new Uint8Array(sw * sh);
+      let avgR = 0, avgG = 0, avgB = 0, fgCount = 0;
+      for (let i = 0; i < sw * sh; i++) {
+        const idx = i * 4;
+        const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+        const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+        // Normalized chromaticity difference suppresses soft gray shadows on white paper
+        const sumC = r + g + b + 1;
+        const bgSumC = bgR + bgG + bgB + 1;
+        const chromaDist = (Math.abs(r / sumC - bgR / bgSumC) + Math.abs(g / sumC - bgG / bgSumC) + Math.abs(b / sumC - bgB / bgSumC)) * 255;
+        const lumaDrop = bgL - luma;
+        if (lumaDrop > sens || chromaDist > sens * 0.65) {
+          mask[i] = 1;
+        }
+      }
+
+      const res = extractLargestComponentContour(mask, sw, sh);
+      if (!res) {
+        setStatus($('#scan-status'), 'No solid object found. Improve lighting or adjust Sensitivity.', 'err');
+        playTone(180, 0.14, 0.1, 'sawtooth');
+        return;
+      }
+
+      // Compute average foreground color & show mask thumbnail
+      for (const idx of res.bestPixels) {
+        const p = idx * 4;
+        avgR += data[p]; avgG += data[p + 1]; avgB += data[p + 2]; fgCount++;
+        data[p] = 10; data[p + 1] = 132; data[p + 2] = 255;
+      }
+      for (let i = 0; i < sw * sh; i++) {
+        if (!res.bestMask[i]) {
+          const p = i * 4;
+          data[p] *= 0.25; data[p + 1] *= 0.25; data[p + 2] *= 0.25;
+        }
+      }
+      scanCtx.putImageData(img, 0, 0);
+      $('#scan-thumb').src = scanCanvas.toDataURL();
+      $('#scan-preview-wrap').classList.add('visible');
+      $('#scan-mask-info').textContent = `${res.bestPixels.length}px • ${res.pts.length} contour pts`;
+
+      const { minX, maxX, minY, maxY } = res.bounds;
+      const cx = (minX + maxX) * 0.5;
+      const cy = (minY + maxY) * 0.5;
+      const scale = 1.6 / Math.max(maxX - minX, maxY - minY, 1);
+
+      const shape2D = new THREE.Shape();
+      res.pts.forEach((pt, idx) => {
+        const x = (settings.mirror ? (cx - pt.x) : (pt.x - cx)) * scale;
+        const y = (cy - pt.y) * scale;
+        if (idx === 0) shape2D.moveTo(x, y);
+        else shape2D.lineTo(x, y);
+      });
+      shape2D.closePath();
+
+      const depth = 0.36;
+      const extrudeGeo = new THREE.ExtrudeGeometry(shape2D, {
+        depth,
+        bevelEnabled: true,
+        bevelThickness: 0.035,
+        bevelSize: 0.025,
+        bevelSegments: 2
+      });
+      extrudeGeo.center();
+
+      const col = new THREE.Color(avgR / fgCount / 255, avgG / fgCount / 255, avgB / fgCount / 255);
+      const mat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.42, metalness: 0.12 });
+      const mesh = new THREE.Mesh(extrudeGeo, mat);
+
+      const bw = Math.max(0.25, (maxX - minX) * scale);
+      const bh = Math.max(0.25, (maxY - minY) * scale);
+      const collider = new CANNON.Box(new CANNON.Vec3(bw * 0.5, bh * 0.5, (depth + 0.07) * 0.5));
+      const entry = addPhysicsObject(mesh, collider, clamp(bw * bh * 1.4, 0.4, 3.0), { x: 0, y: 3.8, z: 0 }, 'Scanned Mesh');
+      pushHistory(() => removeObject(entry), () => readdObject(entry));
+
+      setStatus($('#scan-status'), `Scanned & extruded 3D object (${bw.toFixed(2)} × ${bh.toFixed(2)} m).`, 'ok');
+      playTone(760, 0.1, 0.12, 'triangle', 980);
+    });
+
+    // ============ Articulated 3D Hand Rig (Palm, Metacarpals, Tapered Phalanges, Cuff, Modes) ============
+    const FINGER_CHAINS = [
+      [0, 1, 2, 3, 4],     // Thumb
+      [0, 5, 6, 7, 8],     // Index
+      [0, 9, 10, 11, 12],  // Middle
+      [0, 13, 14, 15, 16], // Ring
+      [0, 17, 18, 19, 20]  // Pinky
+    ];
+    const SEGMENT_RADII = [
+      [0.055, 0.048, 0.042, 0.036], // Thumb
+      [0.048, 0.040, 0.034, 0.028], // Index
+      [0.050, 0.042, 0.036, 0.029], // Middle
+      [0.046, 0.039, 0.033, 0.027], // Ring
+      [0.042, 0.035, 0.029, 0.024]  // Pinky
+    ];
+    const JOINT_RADII = [
+      0.085,
+      0.058, 0.050, 0.044, 0.038,
+      0.052, 0.042, 0.036, 0.032,
+      0.054, 0.044, 0.038, 0.033,
+      0.050, 0.041, 0.035, 0.030,
+      0.046, 0.037, 0.031, 0.027
+    ];
+
+    const UP_AXIS = new THREE.Vector3(0, 1, 0);
+    const handRigs = [];
+
+    function createSculptedPalmGeometry() {
+      const shape = new THREE.Shape();
+      shape.moveTo(-0.24, -0.34);
+      shape.quadraticCurveTo(-0.34, -0.10, -0.31, 0.24);
+      shape.quadraticCurveTo(-0.18, 0.36, 0.0, 0.37);
+      shape.quadraticCurveTo(0.22, 0.35, 0.30, 0.22);
+      shape.quadraticCurveTo(0.32, -0.08, 0.22, -0.34);
+      shape.quadraticCurveTo(0.0, -0.39, -0.24, -0.34);
+      const geo = new THREE.ExtrudeGeometry(shape, {
+        depth: 0.14,
+        bevelEnabled: true,
+        bevelThickness: 0.04,
+        bevelSize: 0.03,
+        bevelSegments: 2
+      });
+      geo.center();
+      return geo;
+    }
+
+    function createHandRig(handIndex) {
+      const group = new THREE.Group();
+      group.visible = false;
+
+      const skinMat = new THREE.MeshStandardMaterial({
+        color: handIndex === 0 ? 0xe5b89b : 0xdcb092,
+        roughness: 0.45,
+        metalness: 0.06,
+        transparent: true,
+        opacity: 1
+      });
+      const cuffMat = new THREE.MeshStandardMaterial({
+        color: handIndex === 0 ? 0x1e2838 : 0x2a2238,
+        roughness: 0.6,
+        metalness: 0.25,
+        transparent: true,
+        opacity: 1
+      });
+
+      // Sculpted palm & wrist cuff
+      const palmMesh = new THREE.Mesh(createSculptedPalmGeometry(), skinMat);
+      palmMesh.castShadow = true;
+      palmMesh.receiveShadow = true;
+      group.add(palmMesh);
+
+      const cuffGeo = new THREE.CylinderGeometry(0.22, 0.25, 0.34, 16);
+      const cuffMesh = new THREE.Mesh(cuffGeo, cuffMat);
+      cuffMesh.castShadow = true;
+      group.add(cuffMesh);
+
+      // Palm orientation indicator arrow
+      const palmNormalArrow = new THREE.ArrowHelper(new THREE.Vector3(0, 0, 1), new THREE.Vector3(), 0.45, 0x0a84ff, 0.12, 0.08);
+      group.add(palmNormalArrow);
+
+      // 21 articulated joints (individual materials only for heatmap/contact highlights, shared base props)
+      const jointMeshes = [];
+      for (let i = 0; i < 21; i++) {
+        const jm = new THREE.Mesh(new THREE.SphereGeometry(JOINT_RADII[i], 14, 12), skinMat.clone());
+        jm.castShadow = true;
+        group.add(jm);
+        jointMeshes.push(jm);
+      }
+
+      // 20 tapered bone segments (5 metacarpals + 15 phalanges)
+      const boneSegments = [];
+      for (let f = 0; f < FINGER_CHAINS.length; f++) {
+        const chain = FINGER_CHAINS[f];
+        for (let s = 0; s < chain.length - 1; s++) {
+          const rBase = SEGMENT_RADII[f][s];
+          const rTop = rBase * 0.82;
+          const bGeo = new THREE.CylinderGeometry(rTop, rBase, 1, 12);
+          const bMesh = new THREE.Mesh(bGeo, skinMat.clone());
+          bMesh.castShadow = true;
+          group.add(bMesh);
+          boneSegments.push({ mesh: bMesh, a: chain[s], b: chain[s + 1], isMetacarpal: s === 0 });
+        }
+      }
+
+      // Pinch visual tether + pulsing ring
+      const tetherGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+      const tetherMat = new THREE.LineBasicMaterial({ color: 0xff9f0a, transparent: true, opacity: 0.9 });
+      const tetherLine = new THREE.Line(tetherGeo, tetherMat);
+      tetherLine.visible = false;
+      scene.add(tetherLine);
+
+      const pinchRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.06, 0.095, 24),
+        new THREE.MeshBasicMaterial({ color: 0xff9f0a, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+      );
+      pinchRing.visible = false;
+      scene.add(pinchRing);
+
+      // Physics kinematic colliders (Palm + 5 fingertips + 3 knuckles) placed with dynamic offsets
+      const COLLIDER_LM = [9, 4, 8, 12, 16, 20, 5, 17];
+      const COLLIDER_RADII = [0.24, 0.075, 0.07, 0.07, 0.065, 0.06, 0.07, 0.07];
+      const body = new CANNON.Body({
+        mass: 0,
+        type: CANNON.Body.KINEMATIC,
+        material: handPhysMat,
+        collisionFilterGroup: 2,
+        collisionFilterMask: 1
+      });
+      for (const r of COLLIDER_RADII) body.addShape(new CANNON.Sphere(r), new CANNON.Vec3());
+      world.addBody(body);
+      scene.add(group);
+
+      // Contact impulse tracking for heatmap / glow
+      const rig = {
+        index: handIndex,
+        group,
+        palmMesh,
+        cuffMesh,
+        palmNormalArrow,
+        jointMeshes,
+        boneSegments,
+        tetherLine,
+        pinchRing,
+        body,
+        colliderLandmarks: COLLIDER_LM,
+        filters: Array.from({ length: 21 }, () => ({
+          x: new OneEuroFilter(60, 1.9, 0.045),
+          y: new OneEuroFilter(60, 1.9, 0.045),
+          z: new OneEuroFilter(60, 1.9, 0.045)
+        })),
+        worldPts: Array.from({ length: 21 }, () => new THREE.Vector3()),
+        palmCenter: new THREE.Vector3(),
+        palmQuat: new THREE.Quaternion(),
+        pinchMid: new THREE.Vector3(),
+        velocity: new THREE.Vector3(),
+        history: [], // rolling { time, pos, quat }
+        lastSeenTime: 0,
+        opacity: 0,
+        isPinching: false,
+        isPalmGrasping: false,
+        grabEntry: null,
+        grabOffsetLocal: new THREE.Vector3(),
+        grabRotDelta: new THREE.Quaternion(),
+        contactHeat: 0,
+        isLeft: handIndex === 0
+      };
+
+      body.addEventListener('collide', (ev) => {
+        const impact = Math.min(1.5, Math.abs(ev.contact.getImpactVelocityAlongNormal()) * 0.2);
+        rig.contactHeat = Math.min(1, rig.contactHeat + impact);
+        if (impact > 0.35 && settings.soundOn) {
+          playTone(130 + impact * 90, 0.05, Math.min(0.12, impact * 0.08), 'triangle');
+        }
+      });
+
+      return rig;
+    }
+
+    for (let i = 0; i < settings.maxHands; i++) {
+      handRigs.push(createHandRig(i));
+    }
+
+    function applyHandVisualMode(rig) {
+      const mode = settings.handMode;
+      const baseColor = rig.isLeft ? 0xe5b89b : 0xdcb092;
+      const wire = mode === 'xray';
+      const heat = clamp(rig.contactHeat, 0, 1);
+
+      const applyMat = (m, isJoint = false) => {
+        m.wireframe = wire;
+        m.opacity = rig.opacity * (wire ? 0.65 : 1.0);
+        if (mode === 'xray') {
+          m.color.setHex(0x38bdf8);
+          m.emissive.setHex(0x0284c7);
+          m.emissiveIntensity = 0.65;
+        } else if (mode === 'heatmap') {
+          const c = new THREE.Color(0x1d4ed8).lerp(new THREE.Color(0xef4444), heat);
+          if (rig.isPinching) c.lerp(new THREE.Color(0xf59e0b), 0.5);
+          m.color.copy(c);
+          m.emissive.copy(c);
+          m.emissiveIntensity = 0.25 + heat * 0.75;
+        } else {
+          m.color.setHex(baseColor);
+          if (settings.showContact && heat > 0.05) {
+            m.emissive.setHex(rig.isPinching ? 0xff9f0a : 0x30d158);
+            m.emissiveIntensity = heat * 0.6;
+          } else if (isJoint && rig.isPinching) {
+            m.emissive.setHex(0xff9f0a);
+            m.emissiveIntensity = 0.18;
+          } else {
+            m.emissive.setHex(0x000000);
+            m.emissiveIntensity = 0;
+          }
+        }
+      };
+
+      applyMat(rig.palmMesh.material);
+      rig.cuffMesh.material.wireframe = wire;
+      rig.cuffMesh.material.opacity = rig.opacity * (wire ? 0.55 : 0.95);
+      for (const jm of rig.jointMeshes) applyMat(jm.material, true);
+      for (const seg of rig.boneSegments) applyMat(seg.mesh.material);
+    }
+
+    function updateRigPose(rig, rawLandmarks, handednessLabel, nowMs) {
+      rig.lastSeenTime = nowMs;
+      rig.isLeft = handednessLabel === 'Left';
+
+      // Smooth landmarks in normalized space via One Euro Filter
+      const smoothPts = [];
+      for (let i = 0; i < 21; i++) {
+        const raw = rawLandmarks[i];
+        const sx = rig.filters[i].x.filter(raw.x, nowMs);
+        const sy = rig.filters[i].y.filter(raw.y, nowMs);
+        const sz = rig.filters[i].z.filter(raw.z || 0, nowMs);
+        // Map normalized [0..1] MediaPipe coords cleanly into centered arena interaction volume
+        const mx = settings.mirror ? (1 - sx) : sx;
+        const wx = (mx - 0.5) * (INTERACTION_BOUNDS.x * 2);
+        const wy = clamp((1 - sy) * (INTERACTION_BOUNDS.yMax - INTERACTION_BOUNDS.yMin) + INTERACTION_BOUNDS.yMin, 0.25, ARENA.yMax - 0.2);
+        const wz = clamp(-sz * 7.5 + 0.5, INTERACTION_BOUNDS.zMin, INTERACTION_BOUNDS.zMax);
+        rig.worldPts[i].set(wx, wy, wz);
+        smoothPts.push(rig.worldPts[i]);
+      }
+
+      // Compute palm center & anatomical orientation frame
+      const wrist = smoothPts[0];
+      const idxMcp = smoothPts[5];
+      const midMcp = smoothPts[9];
+      const pnkMcp = smoothPts[17];
+
+      rig.palmCenter.copy(wrist).add(idxMcp).add(midMcp).add(pnkMcp).multiplyScalar(0.25);
+
+      const palmUp = new THREE.Vector3().subVectors(midMcp, wrist);
+      if (palmUp.lengthSq() < 0.0001) palmUp.set(0, 1, 0); else palmUp.normalize();
+      const across = new THREE.Vector3().subVectors(idxMcp, pnkMcp);
+      if (across.lengthSq() < 0.0001) across.set(1, 0, 0); else across.normalize();
+      const palmNormal = new THREE.Vector3().crossVectors(across, palmUp);
+      if (palmNormal.lengthSq() < 0.0001) palmNormal.set(0, 0, 1); else palmNormal.normalize();
+      if (rig.isLeft) palmNormal.negate();
+      if (settings.mirror) palmNormal.negate();
+
+      const orthoRight = new THREE.Vector3().crossVectors(palmUp, palmNormal).normalize();
+      const rotMat = new THREE.Matrix4().makeBasis(orthoRight, palmUp, palmNormal);
+      rig.palmQuat.setFromRotationMatrix(rotMat);
+
+      if (settings.palmOrient === 'camera') {
+        rig.palmMesh.quaternion.copy(camera.quaternion);
+      } else {
+        rig.palmMesh.quaternion.copy(rig.palmQuat);
+      }
+
+      // Scale sculpted palm to match actual hand size
+      const palmLen = Math.max(0.45, dist3(wrist, midMcp));
+      const palmWidth = Math.max(0.35, dist3(idxMcp, pnkMcp));
+      rig.palmMesh.position.copy(rig.palmCenter);
+      rig.palmMesh.scale.set(palmWidth / 0.56, palmLen / 0.68, 1);
+
+      // Position wrist/forearm cuff trailing behind wrist
+      rig.cuffMesh.position.copy(wrist).addScaledVector(palmUp, -0.22);
+      rig.cuffMesh.quaternion.copy(rig.palmQuat);
+
+      // Orient palm normal indicator arrow
+      rig.palmNormalArrow.position.copy(rig.palmCenter);
+      rig.palmNormalArrow.setDirection(palmNormal);
+      rig.palmNormalArrow.visible = settings.showContact || settings.cage;
+
+      // Update joints
+      for (let i = 0; i < 21; i++) {
+        rig.jointMeshes[i].position.copy(smoothPts[i]);
+      }
+
+      // Update tapered phalanges & metacarpals
+      const segVec = new THREE.Vector3();
+      const midVec = new THREE.Vector3();
+      for (const seg of rig.boneSegments) {
+        const pA = smoothPts[seg.a];
+        const pB = smoothPts[seg.b];
+        segVec.subVectors(pB, pA);
+        const len = Math.max(0.001, segVec.length());
+        midVec.addVectors(pA, pB).multiplyScalar(0.5);
+        seg.mesh.position.copy(midVec);
+        seg.mesh.scale.set(1, len, 1);
+        seg.mesh.quaternion.setFromUnitVectors(UP_AXIS, segVec.divideScalar(len));
+      }
+
+      // Update rolling velocity history (140ms window) for throw physics
+      rig.history.push({ time: nowMs, pos: rig.palmCenter.clone(), quat: rig.palmQuat.clone() });
+      while (rig.history.length > 2 && nowMs - rig.history[0].time > 140) {
+        rig.history.shift();
+      }
+      if (rig.history.length >= 2) {
+        const oldest = rig.history[0];
+        const dtSec = Math.max(0.016, (nowMs - oldest.time) / 1000);
+        rig.velocity.subVectors(rig.palmCenter, oldest.pos).divideScalar(dtSec);
+      }
+
+      // Sync kinematic physics colliders
+      rig.body.position.set(rig.palmCenter.x, rig.palmCenter.y, rig.palmCenter.z);
+      for (let i = 0; i < rig.colliderLandmarks.length; i++) {
+        const lmPt = smoothPts[rig.colliderLandmarks[i]];
+        rig.body.shapeOffsets[i].set(
+          lmPt.x - rig.palmCenter.x,
+          lmPt.y - rig.palmCenter.y,
+          lmPt.z - rig.palmCenter.z
+        );
+      }
+      rig.body.velocity.set(rig.velocity.x, rig.velocity.y, rig.velocity.z);
+      rig.body.wakeUp();
+
+      // Pinch & Palm Grasp detection (normalized by palm scale + hysteresis)
+      const thumbTip = smoothPts[4];
+      const indexTip = smoothPts[8];
+      const pinchDist = dist3(thumbTip, indexTip);
+      const normPinch = pinchDist / palmLen;
+
+      // Palm grasp: average distance of 4 main fingertips to palm center
+      const fingerAvgDist = (
+        dist3(smoothPts[8], rig.palmCenter) +
+        dist3(smoothPts[12], rig.palmCenter) +
+        dist3(smoothPts[16], rig.palmCenter) +
+        dist3(smoothPts[20], rig.palmCenter)
+      ) / (4 * palmLen);
+
+      rig.pinchMid.addVectors(thumbTip, indexTip).multiplyScalar(0.5);
+
+      if (!rig.isPinching && normPinch < 0.38) {
+        rig.isPinching = true;
+        onGripStart(rig, 'pinch');
+      } else if (rig.isPinching && normPinch > 0.54) {
+        rig.isPinching = false;
+        if (!rig.isPalmGrasping) onGripRelease(rig);
+      }
+
+      if (!rig.isPalmGrasping && !rig.isPinching && fingerAvgDist < 0.72) {
+        rig.isPalmGrasping = true;
+        onGripStart(rig, 'palm');
+      } else if (rig.isPalmGrasping && fingerAvgDist > 0.94) {
+        rig.isPalmGrasping = false;
+        if (!rig.isPinching) onGripRelease(rig);
+      }
+
+      // Visual pinch tether + ring
+      const proxAlpha = clamp(1 - (normPinch - 0.3) / 0.8, 0, 1);
+      if (proxAlpha > 0.08) {
+        rig.tetherLine.geometry.setFromPoints([thumbTip, indexTip]);
+        rig.tetherLine.material.color.setHex(rig.isPinching ? 0xff9f0a : 0x64d2ff);
+        rig.tetherLine.material.opacity = proxAlpha * rig.opacity;
+        rig.tetherLine.visible = true;
+
+        rig.pinchRing.position.copy(rig.pinchMid);
+        rig.pinchRing.quaternion.copy(camera.quaternion);
+        const rScale = lerp(1.3, 0.7, proxAlpha);
+        rig.pinchRing.scale.setScalar(rScale);
+        rig.pinchRing.material.color.setHex(rig.isPinching ? 0xff9f0a : 0x64d2ff);
+        rig.pinchRing.material.opacity = proxAlpha * 0.85 * rig.opacity;
+        rig.pinchRing.visible = true;
+      } else {
+        rig.tetherLine.visible = false;
+        rig.pinchRing.visible = false;
+      }
+    }
+
+    // ============ Grabbing, Spring Constraint, Dual-Hand Scale/Rotate & Throw ============
+    let dualGrabState = null;
+
+    function releaseAnyGrabOn(entry) {
+      for (const r of handRigs) {
+        if (r.grabEntry === entry) r.grabEntry = null;
+      }
+      if (dualGrabState && dualGrabState.entry === entry) dualGrabState = null;
+    }
+
+    function releaseAllGrabs() {
+      for (const r of handRigs) {
+        r.grabEntry = null;
+        r.isPinching = false;
+        r.isPalmGrasping = false;
+      }
+      dualGrabState = null;
+    }
+
+    function onGripStart(rig, mode) {
+      if (rig.grabEntry || dynamicObjects.length === 0) return;
+      const anchor = mode === 'pinch' ? rig.pinchMid : rig.palmCenter;
+      const maxReach = mode === 'pinch' ? 0.95 : 1.35;
+      let best = null;
+      let bestD = maxReach;
+      for (const entry of dynamicObjects) {
+        if (entry.frozen) continue;
+        const d = dist3(entry.mesh.position, anchor);
+        if (d < bestD) { bestD = d; best = entry; }
+      }
+      if (best) {
+        rig.grabEntry = best;
+        rig.grabOffsetLocal.copy(best.mesh.position).sub(anchor);
+        rig.grabRotDelta.copy(best.mesh.quaternion).premultiply(rig.palmQuat.clone().invert());
+        best.body.wakeUp();
+        best.pulseTimer = 0.25;
+        setActiveObject(best);
+        rig.contactHeat = Math.min(1, rig.contactHeat + 0.6);
+        playTone(mode === 'pinch' ? 540 : 390, 0.07, 0.12, 'triangle', 680);
+      }
+    }
+
+    function onGripRelease(rig) {
+      const entry = rig.grabEntry;
+      if (!entry) return;
+      rig.grabEntry = null;
+      if (dualGrabState && dualGrabState.entry === entry) dualGrabState = null;
+
+      // Only apply throw velocity if no other hand is still holding this object
+      const otherHolding = handRigs.some((r) => r !== rig && r.grabEntry === entry);
+      if (!otherHolding && !entry.frozen) {
+        const throwVel = rig.velocity.clone().multiplyScalar(1.18);
+        const speed = throwVel.length();
+        if (speed > 18) throwVel.multiplyScalar(18 / speed);
+        entry.body.velocity.set(throwVel.x, throwVel.y, throwVel.z);
+
+        // Compute angular throw spin from hand orientation change over rolling history
+        if (rig.history.length >= 2) {
+          const oldest = rig.history[0];
+          const dtSec = Math.max(0.02, (rig.history[rig.history.length - 1].time - oldest.time) / 1000);
+          const dq = rig.palmQuat.clone().multiply(oldest.quat.clone().invert());
+          if (dq.w < 0) dq.set(-dq.x, -dq.y, -dq.z, -dq.w);
+          const angle = 2 * Math.acos(clamp(dq.w, -1, 1));
+          if (angle > 0.02) {
+            const s = Math.sqrt(Math.max(0.0001, 1 - dq.w * dq.w));
+            const spin = clamp(angle / dtSec, 0, 12);
+            entry.body.angularVelocity.set((dq.x / s) * spin, (dq.y / s) * spin, (dq.z / s) * spin);
+          }
+        }
+        playTone(320, 0.07, 0.1, 'sine', 220);
+      }
+    }
+
+    function updateGrabPhysics() {
+      // Check dual-hand grab on same object (scale + rotate)
+      const h0 = handRigs[0], h1 = handRigs[1];
+      if (h0.opacity > 0.2 && h1.opacity > 0.2 && h0.grabEntry && h0.grabEntry === h1.grabEntry) {
+        const entry = h0.grabEntry;
+        const p0 = h0.isPinching ? h0.pinchMid : h0.palmCenter;
+        const p1 = h1.isPinching ? h1.pinchMid : h1.palmCenter;
+        const spanVec = new THREE.Vector3().subVectors(p1, p0);
+        const spanDist = Math.max(0.25, spanVec.length());
+        const mid = new THREE.Vector3().addVectors(p0, p1).multiplyScalar(0.5);
+
+        if (!dualGrabState || dualGrabState.entry !== entry) {
+          dualGrabState = {
+            entry,
+            initDist: spanDist,
+            initScale: entry.mesh.scale.clone(),
+            initDir: spanVec.clone().normalize(),
+            initQuat: entry.mesh.quaternion.clone()
+          };
+        } else {
+          const factor = clamp(spanDist / dualGrabState.initDist, 0.35, 3.0);
+          const newScale = dualGrabState.initScale.clone().multiplyScalar(factor);
+          entry.mesh.scale.copy(newScale);
+
+          const curDir = spanVec.clone().normalize();
+          const rotDelta = new THREE.Quaternion().setFromUnitVectors(dualGrabState.initDir, curDir);
+          const targetQuat = rotDelta.multiply(dualGrabState.initQuat);
+          entry.body.quaternion.set(targetQuat.x, targetQuat.y, targetQuat.z, targetQuat.w);
+        }
+
+        // Pull center toward dual-hand midpoint via velocity spring
+        const bp = entry.body.position;
+        entry.body.velocity.set((mid.x - bp.x) * 14, (mid.y - bp.y) * 14, (mid.z - bp.z) * 14);
+        entry.body.angularVelocity.scale(0.5, entry.body.angularVelocity);
+        return;
+      } else {
+        dualGrabState = null;
+      }
+
+      // Single-hand PD spring velocity controller (allows real physical collisions while holding!)
+      for (const rig of handRigs) {
+        const entry = rig.grabEntry;
+        if (!entry || entry.frozen || rig.opacity < 0.15) continue;
+        const anchor = rig.isPinching ? rig.pinchMid : rig.palmCenter;
+        const targetPos = anchor.clone().add(rig.grabOffsetLocal);
+        const bp = entry.body.position;
+
+        const kp = 16.0;
+        const vx = clamp((targetPos.x - bp.x) * kp, -20, 20);
+        const vy = clamp((targetPos.y - bp.y) * kp, -20, 20);
+        const vz = clamp((targetPos.z - bp.z) * kp, -20, 20);
+        entry.body.velocity.set(vx, vy, vz);
+
+        // Rotational coupling toward hand orientation
+        const targetQ = rig.palmQuat.clone().multiply(rig.grabRotDelta);
+        const curQ = new THREE.Quaternion(entry.body.quaternion.x, entry.body.quaternion.y, entry.body.quaternion.z, entry.body.quaternion.w);
+        const errQ = targetQ.multiply(curQ.invert());
+        if (errQ.w < 0) errQ.set(-errQ.x, -errQ.y, -errQ.z, -errQ.w);
+        const angle = 2 * Math.acos(clamp(errQ.w, -1, 1));
+        if (angle > 0.01) {
+          const s = Math.sqrt(Math.max(0.0001, 1 - errQ.w * errQ.w));
+          const kRot = 10.0;
+          entry.body.angularVelocity.set((errQ.x / s) * angle * kRot, (errQ.y / s) * angle * kRot, (errQ.z / s) * angle * kRot);
+        } else {
+          entry.body.angularVelocity.scale(0.6, entry.body.angularVelocity);
+        }
+      }
+    }
+
+    // ============ MediaPipe Hands & Direct Webcam Lifecycle ============
+    const btnCam = $('#btn-toggle-cam');
+    const videoEl = $('#video-preview');
+    const videoOverlayMsg = $('#video-overlay-msg');
+    let handsInstance = null;
+    let mediaStream = null;
+    let isTrackingActive = false;
+    let inFlight = false;
+    let camRafId = 0;
+
+    async function refreshCameraDevices() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const select = $('#device-select');
+        const prev = select.value;
+        select.innerHTML = '<option value="">Default Camera</option>';
+        let count = 1;
+        for (const d of devices) {
+          if (d.kind === 'videoinput') {
+            const opt = document.createElement('option');
+            opt.value = d.deviceId;
+            opt.textContent = d.label || `Camera ${count++}`;
+            select.appendChild(opt);
+          }
+        }
+        if (prev) select.value = prev;
+      } catch (_) {}
+    }
+    refreshCameraDevices();
+
+    function initMediaPipeHands() {
+      if (handsInstance) return handsInstance;
+      if (typeof window.Hands !== 'function') {
+        throw new Error('MediaPipe Hands library failed to load from CDN. Check internet connection.');
+      }
+      handsInstance = new window.Hands({
+        locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+      });
+      handsInstance.setOptions({
+        maxNumHands: settings.maxHands,
+        modelComplexity: 1,
+        minDetectionConfidence: 0.65,
+        minTrackingConfidence: 0.62
+      });
+      handsInstance.onResults((results) => {
+        const now = performance.now();
+        const lmList = results.multiHandLandmarks || [];
+        const handInfo = results.multiHandedness || [];
+
+        $('#hud-gestures').textContent = lmList.length > 0 ? `${lmList.length} Hand${lmList.length > 1 ? 's' : ''}` : 'None';
+
+        if (lmList.length > 0) {
+          hudCamText.textContent = 'Hand Tracking: Active';
+          setStatus(handStatus, `Tracking ${lmList.length} hand${lmList.length > 1 ? 's' : ''}. Pinch or close palm to grab.`, 'ok');
+        } else {
+          hudCamText.textContent = 'Hand Tracking: Searching';
+          setStatus(handStatus, 'Camera active — show hand(s) in view.');
+        }
+
+        for (let i = 0; i < settings.maxHands; i++) {
+          if (i < lmList.length) {
+            const label = handInfo[i]?.label || (i === 0 ? 'Right' : 'Left');
+            updateRigPose(handRigs[i], lmList[i], label, now);
+          }
+        }
+
+        const anyPinch = handRigs.some((r) => r.opacity > 0.2 && r.isPinching);
+        const anyPalm = handRigs.some((r) => r.opacity > 0.2 && r.isPalmGrasping);
+        camDot.className = 'dot ' + (anyPinch || anyPalm ? 'pinch' : 'active');
+        $('#hud-pinch').textContent = anyPinch ? 'Pinch' : (anyPalm ? 'Palm Grasp' : (lmList.length > 0 ? 'Open' : 'Idle'));
+      });
+      return handsInstance;
+    }
+
+    async function pumpCameraFrame() {
+      if (!isTrackingActive) return;
+      camRafId = requestAnimationFrame(pumpCameraFrame);
+      if (inFlight || !handsInstance || !videoEl || videoEl.readyState < 2) return;
+      inFlight = true;
+      try {
+        await handsInstance.send({ image: videoEl });
+      } catch (err) {
+        setStatus(handStatus, 'Tracking frame error: ' + (err?.message || err), 'err');
+      } finally {
+        inFlight = false;
+      }
+    }
+
+    function stopCamera() {
+      isTrackingActive = false;
+      if (camRafId) { cancelAnimationFrame(camRafId); camRafId = 0; }
+      inFlight = false;
+      if (mediaStream) {
+        for (const track of mediaStream.getTracks()) track.stop();
+        mediaStream = null;
+      }
+      if (videoEl.srcObject) {
+        for (const track of videoEl.srcObject.getTracks()) track.stop();
+        videoEl.srcObject = null;
+      }
+      releaseAllGrabs();
+      for (const r of handRigs) {
+        r.group.visible = false;
+        r.tetherLine.visible = false;
+        r.pinchRing.visible = false;
+        r.opacity = 0;
+        r.body.position.set(0, -20, 0);
+      }
+      btnCam.textContent = 'Start Camera';
+      btnCam.classList.remove('danger');
+      btnCam.classList.add('primary');
+      camDot.className = 'dot';
+      hudCamText.textContent = 'Hand Tracking: Off';
+      $('#hud-gestures').textContent = '—';
+      $('#hud-pinch').textContent = 'Idle';
+      videoOverlayMsg.classList.remove('hidden');
+      setStatus(handStatus, 'Camera stopped.');
+    }
+
+    async function startCamera() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        setStatus(handStatus, 'Camera API unavailable (use HTTPS or localhost).', 'err');
+        return;
+      }
+      btnCam.disabled = true;
+      setStatus(handStatus, 'Requesting camera & initializing MediaPipe...');
+      try {
+        initMediaPipeHands();
+        const deviceId = $('#device-select').value;
+        const videoConstraints = { width: { ideal: 640 }, height: { ideal: 480 } };
+        if (deviceId) videoConstraints.deviceId = { exact: deviceId };
+
+        mediaStream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false });
+        videoEl.srcObject = mediaStream;
+        await videoEl.play();
+
+        isTrackingActive = true;
+        btnCam.textContent = 'Stop Camera';
+        btnCam.classList.remove('primary');
+        btnCam.classList.add('danger');
+        videoOverlayMsg.classList.add('hidden');
+        camDot.className = 'dot active';
+        hudCamText.textContent = 'Hand Tracking: Starting';
+        setStatus(handStatus, 'Camera live. Warming up hand model...');
+        refreshCameraDevices();
+        pumpCameraFrame();
+      } catch (err) {
+        stopCamera();
+        const name = err?.name || '';
+        let msg = err?.message || String(err);
+        if (name === 'NotAllowedError') msg = 'Camera permission denied. Allow camera access in your browser.';
+        else if (name === 'NotFoundError') msg = 'No camera device found.';
+        else if (name === 'NotReadableError') msg = 'Camera is in use by another app or tab.';
+        camDot.className = 'dot error';
+        hudCamText.textContent = 'Hand Tracking: Error';
+        setStatus(handStatus, msg, 'err');
+      } finally {
+        btnCam.disabled = false;
+      }
+    }
+
+    btnCam.addEventListener('click', () => {
+      if (isTrackingActive) stopCamera();
+      else startCamera();
+    });
+    $('#device-select').addEventListener('change', () => {
+      if (isTrackingActive) { stopCamera(); startCamera(); }
+    });
+
+    // ============ UI Controls Wiring ============
+    // Collapsible sections
+    document.querySelectorAll('.section h2').forEach((header) => {
+      header.addEventListener('click', () => {
+        header.closest('.section').classList.toggle('collapsed');
+      });
+    });
+
+    // Spawn buttons
+    $('#btn-add-preset').addEventListener('click', () => {
+      const entry = spawnPreset($('#preset-select').value, { x: rand(-1.2, 1.2), y: 4.2, z: rand(-0.8, 0.8) });
+      if (entry) pushHistory(() => removeObject(entry), () => readdObject(entry));
+    });
+    $('#btn-spawn-stack').addEventListener('click', () => {
+      const created = spawnPyramid(rand(-0.5, 0.5));
+      pushHistory(() => created.forEach(removeObject), () => created.forEach(readdObject));
+    });
+    $('#btn-spawn-rain').addEventListener('click', () => {
+      const types = ['box', 'sphere', 'cylinder', 'torus', 'compound'];
+      const created = [];
+      for (let i = 0; i < 6; i++) {
+        const e = spawnPreset(types[i % types.length], { x: rand(-2.5, 2.5), y: 3.5 + i * 0.65, z: rand(-2, 2) });
+        if (e) created.push(e);
+      }
+      pushHistory(() => created.forEach(removeObject), () => created.forEach(readdObject));
+    });
+
+    // Gravity controls
+    function syncGravity(gx, gy, gz) {
+      settings.gravity = gy;
+      world.gravity.set(gx, gy, gz);
+      $('#gravity-slider').value = String(clamp(gy, -20, 5));
+      $('#gravity-val').textContent = gy.toFixed(2);
+      for (const d of dynamicObjects) d.body.wakeUp();
+    }
+    $('#gravity-slider').addEventListener('input', (e) => syncGravity(0, parseFloat(e.target.value), 0));
+    $('#g-std').addEventListener('click', () => syncGravity(0, -9.82, 0));
+    $('#g-zero').addEventListener('click', () => syncGravity(0, 0, 0));
+    $('#g-x').addEventListener('click', () => syncGravity(-9.82, 0, 0));
+    $('#g-z').addEventListener('click', () => syncGravity(0, 0, -9.82));
+
     function togglePause() {
       settings.paused = !settings.paused;
       const btn = $('#btn-pause-physics');
-      if (btn) btn.textContent = settings.paused ? 'Resume Physics' : 'Pause Physics';
+      btn.textContent = settings.paused ? 'Resume' : 'Pause';
+      btn.classList.toggle('toggled', settings.paused);
     }
     $('#btn-pause-physics').addEventListener('click', togglePause);
-    $('#btn-step-physics').addEventListener('click', () => { world.step(1 / 60); });
+    $('#btn-step-physics').addEventListener('click', () => {
+      world.step(1 / 60);
+      for (const d of dynamicObjects) {
+        d.mesh.position.copy(d.body.position);
+        d.mesh.quaternion.copy(d.body.quaternion);
+      }
+    });
 
-    // ============ camera presets / lock / low-spec ============
-    function setCameraPreset(preset) {
-      if (preset === 'overview') { camera.position.set(0, 6, 14); controls.target.set(0, 1.5, 0); }
-      else if (preset === 'front') { camera.position.set(0, 3, 14); controls.target.set(0, 1.5, 0); }
-      else if (preset === 'top') { camera.position.set(0, 14, 0.01); controls.target.set(0, 0, 0); }
-      else if (preset === 'side') { camera.position.set(14, 3, 0); controls.target.set(0, 1.5, 0); }
+    // Hand rig UI
+    $('#hand-mode').addEventListener('change', (e) => { settings.handMode = e.target.value; });
+    $('#palm-orient').addEventListener('change', (e) => { settings.palmOrient = e.target.value; });
+    $('#contact-toggle').addEventListener('change', (e) => { settings.showContact = e.target.checked; });
+    $('#btn-mirror').addEventListener('click', () => {
+      settings.mirror = !settings.mirror;
+      const btn = $('#btn-mirror');
+      btn.textContent = 'Mirror: ' + (settings.mirror ? 'On' : 'Off');
+      btn.classList.toggle('toggled', settings.mirror);
+      videoEl.classList.toggle('unmirrored', !settings.mirror);
+    });
+
+    // Calibration & Camera UI
+    $('#btn-cage').addEventListener('click', () => {
+      settings.cage = !settings.cage;
+      cageHelper.visible = settings.cage;
+      const btn = $('#btn-cage');
+      btn.textContent = 'Volume Cage: ' + (settings.cage ? 'On' : 'Off');
+      btn.classList.toggle('toggled', settings.cage);
+    });
+    $('#btn-depth-guides').addEventListener('click', () => {
+      settings.depthGuides = !settings.depthGuides;
+      depthGuidesGroup.visible = settings.depthGuides;
+      const btn = $('#btn-depth-guides');
+      btn.textContent = 'Z Guides: ' + (settings.depthGuides ? 'On' : 'Off');
+      btn.classList.toggle('toggled', settings.depthGuides);
+    });
+    function toggleCameraLock() {
+      settings.cameraLock = !settings.cameraLock;
+      controls.enabled = !settings.cameraLock;
+      const btn = $('#btn-camera-lock');
+      btn.textContent = 'Cam Lock: ' + (settings.cameraLock ? 'On' : 'Off');
+      btn.classList.toggle('toggled', settings.cameraLock);
+    }
+    $('#btn-camera-lock').addEventListener('click', toggleCameraLock);
+    $('#btn-auto-frame').addEventListener('click', () => {
+      settings.autoFrame = !settings.autoFrame;
+      const btn = $('#btn-auto-frame');
+      btn.textContent = 'Auto-Frame: ' + (settings.autoFrame ? 'On' : 'Off');
+      btn.classList.toggle('toggled', settings.autoFrame);
+    });
+    $('#btn-wireframe-dbg').addEventListener('click', () => {
+      settings.wireframeDebug = !settings.wireframeDebug;
+      for (const d of dynamicObjects) {
+        if (d.debugGroup) d.debugGroup.visible = settings.wireframeDebug;
+      }
+      const btn = $('#btn-wireframe-dbg');
+      btn.textContent = 'Colliders: ' + (settings.wireframeDebug ? 'On' : 'Off');
+      btn.classList.toggle('toggled', settings.wireframeDebug);
+    });
+    $('#btn-lowspec').addEventListener('click', () => {
+      settings.lowSpec = !settings.lowSpec;
+      if (settings.lowSpec) {
+        renderer.setPixelRatio(1);
+        dirLight.shadow.mapSize.set(512, 512);
+        scene.fog = null;
+      } else {
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, settings.dprCap));
+        dirLight.shadow.mapSize.set(settings.shadowMapSize, settings.shadowMapSize);
+        scene.fog = new THREE.Fog(0x101116, 16, 48);
+      }
+      if (dirLight.shadow.map) { dirLight.shadow.map.dispose(); dirLight.shadow.map = null; }
+      const btn = $('#btn-lowspec');
+      btn.textContent = 'Low-Spec: ' + (settings.lowSpec ? 'On' : 'Off');
+      btn.classList.toggle('toggled', settings.lowSpec);
+    });
+    $('#btn-sound').addEventListener('click', () => {
+      settings.soundOn = !settings.soundOn;
+      const btn = $('#btn-sound');
+      btn.textContent = 'Sound: ' + (settings.soundOn ? 'On' : 'Off');
+      btn.classList.toggle('toggled', settings.soundOn);
+      if (settings.soundOn) playTone(520, 0.05, 0.1);
+    });
+    $('#btn-grid-bounds').addEventListener('click', toggleGridBounds);
+
+    function setCameraPreset(p) {
+      if (p === 'overview') { camera.position.set(0, 5.2, 11.2); controls.target.set(0, 1.8, 0); }
+      else if (p === 'front') { camera.position.set(0, 2.8, 12.0); controls.target.set(0, 1.8, 0); }
+      else if (p === 'top') { camera.position.set(0, 14.5, 0.01); controls.target.set(0, 0, 0); }
+      else if (p === 'side') { camera.position.set(12.0, 3.0, 0); controls.target.set(0, 1.8, 0); }
       controls.update();
     }
     $('#cam-overview').addEventListener('click', () => setCameraPreset('overview'));
@@ -675,128 +2369,73 @@
     $('#cam-top').addEventListener('click', () => setCameraPreset('top'));
     $('#cam-side').addEventListener('click', () => setCameraPreset('side'));
 
-    function toggleCameraLock() {
-      settings.cameraLock = !settings.cameraLock;
-      controls.enabled = !settings.cameraLock;
-      const btn = $('#btn-camera-lock');
-      if (btn) btn.textContent = 'Camera Lock: ' + (settings.cameraLock ? 'On' : 'Off');
-    }
-    $('#btn-camera-lock').addEventListener('click', toggleCameraLock);
-
-    $('#btn-auto-frame').addEventListener('click', () => {
-      settings.autoFrame = !settings.autoFrame;
-      const btn = $('#btn-auto-frame');
-      if (btn) btn.textContent = 'Auto-Framing: ' + (settings.autoFrame ? 'On' : 'Off');
-    });
-
-    function applyLowSpec() {
-      if (settings.lowSpec) {
-        renderer.setPixelRatio(1);
-        dirLight.shadow.mapSize.width = 512;
-        dirLight.shadow.mapSize.height = 512;
-        scene.fog = null;
-      } else {
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio, settings.dprCap));
-        dirLight.shadow.mapSize.width = settings.shadowMapSize;
-        dirLight.shadow.mapSize.height = settings.shadowMapSize;
-        if (settings.useFog) scene.fog = new THREE.Fog(0x121216, 15, 45); else scene.fog = null;
-      }
-    }
-    $('#btn-lowspec').addEventListener('click', () => {
-      settings.lowSpec = !settings.lowSpec;
-      applyLowSpec();
-      const btn = $('#btn-lowspec');
-      if (btn) btn.textContent = 'Low-Spec: ' + (settings.lowSpec ? 'On' : 'Off');
-    });
-
-    // Sound toggle + Web Audio feedback
-    let audioCtx = null;
-    function ensureAudio() {
-      if (!audioCtx) { try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { } }
-      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
-    }
-    function beep(freq, dur) {
-      if (!settings.soundOn) return;
-      ensureAudio();
-      if (!audioCtx) return;
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.frequency.value = freq;
-      osc.type = 'sine';
-      gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
-      osc.connect(gain).connect(audioCtx.destination);
-      osc.start();
-      osc.stop(audioCtx.currentTime + dur);
-    }
-    $('#btn-sound').addEventListener('click', () => {
-      settings.soundOn = !settings.soundOn;
-      const btn = $('#btn-sound');
-      if (btn) btn.textContent = 'Sound: ' + (settings.soundOn ? 'On' : 'Off');
-    });
-
-    // ============ object action buttons ============
+    // Object actions
     $('#btn-duplicate').addEventListener('click', () => {
       if (!activeObject) return;
-      const entry = duplicateObject(activeObject);
-      if (entry) {
-        pushHistory(() => removeObject(entry), () => readdObject(entry));
-        setActiveObject(entry);
-      }
+      const dup = duplicateObject(activeObject);
+      if (dup) pushHistory(() => removeObject(dup), () => readdObject(dup));
     });
     $('#btn-freeze').addEventListener('click', () => {
       if (!activeObject) return;
-      const frozen = !activeObject.frozen;
-      setFrozen(activeObject, frozen);
-      const btn = $('#btn-freeze');
-      if (btn) btn.textContent = 'Freeze: ' + (frozen ? 'On' : 'Off');
+      setFrozen(activeObject, !activeObject.frozen);
     });
     $('#btn-impulse').addEventListener('click', () => {
       if (!activeObject) return;
-      applyImpulse(activeObject, 5);
-      beep(200, 0.08);
+      if (activeObject.frozen) setFrozen(activeObject, false);
+      activeObject.body.wakeUp();
+      activeObject.body.velocity.set(rand(-5, 5), rand(4, 8), rand(-5, 5));
+      activeObject.body.angularVelocity.set(rand(-6, 6), rand(-6, 6), rand(-6, 6));
+      playTone(220, 0.08, 0.12);
     });
     $('#btn-explode').addEventListener('click', () => {
-      if (!activeObject) return;
-      explodeObject(activeObject);
-      beep(120, 0.2);
+      const origin = activeObject ? activeObject.body.position : new CANNON.Vec3(0, 0.5, 0);
+      for (const entry of dynamicObjects) {
+        if (entry.frozen) continue;
+        entry.body.wakeUp();
+        const dx = entry.body.position.x - origin.x;
+        const dy = entry.body.position.y - origin.y + 0.8;
+        const dz = entry.body.position.z - origin.z;
+        const len = Math.hypot(dx, dy, dz) || 0.5;
+        const force = clamp(12 / (len + 0.4), 3, 14);
+        entry.body.velocity.set((dx / len) * force, (dy / len) * force + 3, (dz / len) * force);
+      }
+      playTone(110, 0.2, 0.16, 'sawtooth', 55);
     });
     $('#btn-gravity-well').addEventListener('click', () => {
-      const p = activeObject ? activeObject.body.position : new CANNON.Vec3(0, 2, 0);
-      gravityWell(p.x, p.y, p.z);
+      const target = activeObject ? activeObject.body.position : new CANNON.Vec3(0, 2.2, 0);
+      for (const entry of dynamicObjects) {
+        if (entry.frozen || entry === activeObject) continue;
+        entry.body.wakeUp();
+        const dx = target.x - entry.body.position.x;
+        const dy = target.y - entry.body.position.y;
+        const dz = target.z - entry.body.position.z;
+        const d = Math.hypot(dx, dy, dz) || 1;
+        entry.body.velocity.set(
+          entry.body.velocity.x + (dx / d) * 6,
+          entry.body.velocity.y + (dy / d) * 6,
+          entry.body.velocity.z + (dz / d) * 6
+        );
+      }
+      playTone(280, 0.14, 0.1, 'sine', 420);
     });
     $('#btn-delete').addEventListener('click', () => {
       if (!activeObject) return;
       const entry = activeObject;
       removeObject(entry);
       pushHistory(() => readdObject(entry), () => removeObject(entry));
-      activeObject = null;
     });
 
-    // ============ reset scene ============
-    function resetScene() {
-      for (const entry of dynamicObjects) {
-        if (entry.grabTargets) {
-          for (const r of entry.grabTargets) { r.palmGrab = null; r.grabTarget = null; }
-          delete entry.grabTargets;
-        }
-        scene.remove(entry.mesh);
-        world.removeBody(entry.body);
-        disposeObject(entry);
-      }
-      dynamicObjects.length = 0;
-      undoStack.length = 0;
-      redoStack.length = 0;
-      updateObjCount();
-      activeObject = null;
-    }
+    // History & Reset
+    $('#btn-undo').addEventListener('click', undoAction);
+    $('#btn-redo').addEventListener('click', redoAction);
     $('#btn-reset-scene').addEventListener('click', resetScene);
 
-    // ============ keyboard shortcuts ============
+    // Keyboard shortcuts (ignored while typing in inputs/selects)
     window.addEventListener('keydown', (e) => {
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
       if (e.code === 'Space') {
         e.preventDefault();
-        if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
         togglePause();
       } else if (e.key === 'r' || e.key === 'R') {
         resetScene();
@@ -804,481 +2443,100 @@
         toggleCameraLock();
       } else if (e.key === 'g' || e.key === 'G') {
         toggleGridBounds();
-      }
-    });
-
-    // ============ misc UI wiring ============
-    document.querySelectorAll('.section h2 .sec-toggle').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const sec = btn.closest('.section');
-        sec.classList.toggle('collapsed');
-      });
-    });
-    const mirrorBtn = $('#btn-mirror');
-    mirrorBtn.addEventListener('click', () => {
-      settings.mirror = !settings.mirror;
-      mirrorBtn.textContent = 'Mirror: ' + (settings.mirror ? 'On' : 'Off');
-    });
-    $('#hand-mode').addEventListener('change', (e) => { settings.handMode = e.target.value; });
-    $('#palm-orient').addEventListener('change', (e) => { settings.palmOrient = e.target.value; });
-    $('#contact-toggle').addEventListener('change', (e) => { settings.showContact = e.target.checked; });
-    $('#btn-cage').addEventListener('click', () => {
-      settings.cage = !settings.cage;
-      const btn = $('#btn-cage');
-      if (btn) btn.textContent = 'Interaction Volume: ' + (settings.cage ? 'On' : 'Off');
-    });
-    $('#btn-depth-guides').addEventListener('click', () => {
-      settings.depthGuides = !settings.depthGuides;
-      const btn = $('#btn-depth-guides');
-      if (btn) btn.textContent = 'Depth Guides: ' + (settings.depthGuides ? 'On' : 'Off');
-    });
-
-    // Model import (.glb, .gltf, .obj)
-    const gltfLoader = new GLTFLoader();
-    const objLoader = new OBJLoader();
-    const fileImport = $('#file-import');
-    const importStatus = $('#import-status');
-    const importProgress = $('#import-progress');
-
-    fileImport.addEventListener('change', (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      const url = URL.createObjectURL(file);
-      const ext = file.name.split('.').pop().toLowerCase();
-      importStatus.textContent = `Loading ${file.name}...`;
-
-      const onModelLoaded = (mesh) => {
-        const box = new THREE.Box3().setFromObject(mesh);
-        const size = box.getSize(new THREE.Vector3());
-        const center = box.getCenter(new THREE.Vector3());
-        const maxDim = Math.max(size.x, size.y, size.z) || 1;
-        const scale = 1.2 / maxDim;
-        mesh.scale.setScalar(scale);
-        mesh.position.sub(center.multiplyScalar(scale));
-        mesh.position.y += 0.8;
-
-        const wrapper = new THREE.Group();
-        wrapper.add(mesh);
-
-        const hs = size.clone().multiplyScalar(scale * 0.5);
-        hs.x = Math.max(hs.x, 0.2);
-        hs.y = Math.max(hs.y, 0.2);
-        hs.z = Math.max(hs.z, 0.2);
-        const shape = new CANNON.Box(new CANNON.Vec3(hs.x, hs.y, hs.z));
-        const entry = addPhysicsObject(wrapper, shape, 1.5, { x: 0, y: 4, z: 0 });
-        pushHistory(() => removeObject(entry), () => readdObject(entry));
-        setActiveObject(entry);
-
-        importStatus.textContent = `Successfully loaded ${file.name}`;
-        importProgress.textContent = '';
-        URL.revokeObjectURL(url);
-        fileImport.value = '';
-      };
-
-      if (ext === 'glb' || ext === 'gltf') {
-        gltfLoader.load(url, (gltf) => {
-          onModelLoaded(gltf.scene);
-        }, (xhr) => {
-          if (xhr.total) {
-            const pct = Math.round((xhr.loaded / xhr.total) * 100);
-            importProgress.textContent = `Loading: ${pct}%`;
-          }
-        }, (err) => {
-          importStatus.textContent = `Failed to load model: ${err.message || err}`;
-          URL.revokeObjectURL(url);
-        });
-      } else if (ext === 'obj') {
-        objLoader.load(url, (obj) => {
-          onModelLoaded(obj);
-        }, (xhr) => {
-          if (xhr.total) {
-            const pct = Math.round((xhr.loaded / xhr.total) * 100);
-            importProgress.textContent = `Loading: ${pct}%`;
-          }
-        }, (err) => {
-          importStatus.textContent = `Failed to load OBJ: ${err.message || err}`;
-          URL.revokeObjectURL(url);
-        });
-      } else {
-        importStatus.textContent = 'Unsupported file format. Use .glb, .gltf, or .obj';
-        URL.revokeObjectURL(url);
-      }
-    });
-
-    // ============ white-background scanner ============
-    const scanCanvas = $('#scan-canvas');
-    const scanCtx = scanCanvas.getContext('2d', { willReadFrequently: true });
-    let bgLumaThreshold = 220;
-
-    $('#btn-scan-calibrate').addEventListener('click', () => {
-      const videoEl = $('#video-preview');
-      if (!videoEl || videoEl.readyState !== videoEl.HAVE_ENOUGH_DATA) {
-        $('#scan-status').textContent = 'Camera not ready for calibration.';
-        return;
-      }
-      scanCanvas.width = videoEl.videoWidth || 640;
-      scanCanvas.height = videoEl.videoHeight || 480;
-      scanCtx.drawImage(videoEl, 0, 0, scanCanvas.width, scanCanvas.height);
-      const imgData = scanCtx.getImageData(0, 0, scanCanvas.width, scanCanvas.height).data;
-      let sum = 0, count = 0;
-      for (let i = 0; i < imgData.length; i += 40) {
-        sum += (imgData[i] + imgData[i+1] + imgData[i+2]) / 3;
-        count++;
-      }
-      bgLumaThreshold = Math.max(150, Math.min(245, (sum / count) - 15));
-      $('#scan-status').textContent = `Background calibrated. Threshold set to ~${Math.round(bgLumaThreshold)}`;
-      beep(600, 0.05);
-    });
-
-    $('#btn-scan').addEventListener('click', () => {
-      const videoEl = $('#video-preview');
-      if (!videoEl || videoEl.readyState !== videoEl.HAVE_ENOUGH_DATA) {
-        $('#scan-status').textContent = 'Start camera first to scan!';
-        return;
-      }
-      const w = videoEl.videoWidth || 640;
-      const h = videoEl.videoHeight || 480;
-      scanCanvas.width = w;
-      scanCanvas.height = h;
-      scanCtx.drawImage(videoEl, 0, 0, w, h);
-      const imgData = scanCtx.getImageData(0, 0, w, h).data;
-
-      let minX = w, maxX = 0, minY = h, maxY = 0;
-      let countFg = 0;
-      for (let y = 0; y < h; y += 4) {
-        for (let x = 0; x < w; x += 4) {
-          const idx = (y * w + x) * 4;
-          const luma = (imgData[idx] * 0.299 + imgData[idx+1] * 0.587 + imgData[idx+2] * 0.114);
-          if (luma < bgLumaThreshold) {
-            if (x < minX) minX = x;
-            if (x > maxX) maxX = x;
-            if (y < minY) minY = y;
-            if (y > maxY) maxY = y;
-            countFg++;
-          }
+      } else if (e.key === 'Delete' || e.key === 'Backspace') {
+        if (activeObject) {
+          const entry = activeObject;
+          removeObject(entry);
+          pushHistory(() => readdObject(entry), () => removeObject(entry));
         }
       }
-
-      if (countFg < 100 || maxX <= minX || maxY <= minY) {
-        $('#scan-status').textContent = 'No object detected against white background. Try adjusting lighting or calibrating.';
-        beep(150, 0.15);
-        return;
-      }
-
-      const boxW = (maxX - minX) / w * 2.5;
-      const boxH = (maxY - minY) / h * 2.5;
-      const mat = new THREE.MeshStandardMaterial({ color: randomColor(), roughness: 0.3, metalness: 0.2 });
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(Math.max(0.4, boxW), Math.max(0.4, boxH), 0.5), mat);
-      const shape = new CANNON.Box(new CANNON.Vec3(Math.max(0.2, boxW/2), Math.max(0.2, boxH/2), 0.25));
-      const entry = addPhysicsObject(mesh, shape, 1.2, { x: 0, y: 4, z: 0 });
-      pushHistory(() => removeObject(entry), () => readdObject(entry));
-      setActiveObject(entry);
-
-      $('#scan-status').textContent = `Scanned successfully! Spawned 3D object (${Math.round(boxW*100)}x${Math.round(boxH*100)}cm).`;
-      beep(800, 0.1);
     });
 
-    // ============ articulated 3D hand rig & physics ============
-    const handVisuals = [];
-
-    function createHandRig() {
-      const group = new THREE.Group();
-      const jointMeshes = [];
-
-      const matSolid = new THREE.MeshStandardMaterial({ color: 0xffd1b3, roughness: 0.5, metalness: 0.1 });
-      const palmMesh = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.8, 0.3), matSolid);
-      group.add(palmMesh);
-
-      for (let i = 0; i < 21; i++) {
-        const jm = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 12), matSolid);
-        jm.castShadow = true;
-        group.add(jm);
-        jointMeshes.push(jm);
-      }
-
-      const handBody = new CANNON.Body({
-        mass: 0,
-        type: CANNON.Body.KINEMATIC,
-        material: handPhysMat
-      });
-      handBody.addShape(new CANNON.Box(new CANNON.Vec3(0.35, 0.4, 0.15)));
-      const tipIndices = [4, 8, 12, 16, 20];
-      for (const ti of tipIndices) {
-        handBody.addShape(new CANNON.Sphere(0.08));
-      }
-      world.addBody(handBody);
-      scene.add(group);
-
-      return { group, jointMeshes, palmMesh, body: handBody, smoothedLandmarks: [] };
-    }
-
-    for (let i = 0; i < settings.maxHands; i++) {
-      handVisuals.push(createHandRig());
-    }
-
-    const cageGeo = new THREE.BoxGeometry(ARENA.x * 1.5, ARENA.yMax, ARENA.z * 1.5);
-    const cageHelper = new THREE.LineSegments(new THREE.EdgesGeometry(cageGeo), new THREE.LineBasicMaterial({ color: 0x0a84ff, transparent: true, opacity: 0.3 }));
-    cageHelper.position.set(0, ARENA.yMax / 2, 0);
-    cageHelper.visible = false;
-    scene.add(cageHelper);
-
-    const depthGuidesGroup = new THREE.Group();
-    depthGuidesGroup.visible = false;
-    for (let x = -4; x <= 4; x += 2) {
-      const lineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x, 0, -4), new THREE.Vector3(x, ARENA.yMax, -4)]);
-      depthGuidesGroup.add(new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0x30d158, transparent: true, opacity: 0.25 })));
-    }
-    scene.add(depthGuidesGroup);
-
-    const tetherGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
-    const tetherLine = new THREE.Line(tetherGeo, new THREE.LineBasicMaterial({ color: 0xff9f0a }));
-    tetherLine.visible = false;
-    scene.add(tetherLine);
-
-    // ============ mediapipe hands integration ============
-    let cameraInstance = null;
-    const btnCam = $('#btn-toggle-cam');
-    const camDot = $('#cam-dot');
-    const hudCamText = $('#hud-cam-text');
-    let isTrackingActive = false;
-    let inFlight = false;
-
-    const hands = new Hands({
-      locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
-    });
-    hands.setOptions({
-      maxNumHands: settings.maxHands,
-      modelComplexity: 1,
-      minDetectionConfidence: 0.65,
-      minTrackingConfidence: 0.65
-    });
-
-    let grabbedObject = null;
-
-    hands.onResults((results) => {
-      inFlight = false;
-      const landmarksList = results.multiHandLandmarks || [];
-      const handednesses = results.multiHandedness || [];
-
-      $('#hud-gestures').textContent = landmarksList.length > 0 ? `${landmarksList.length} Hand(s)` : '—';
-      if (landmarksList.length > 0) {
-        camDot.classList.add('active');
-        hudCamText.textContent = 'Hand Tracking: Active';
-        handStatus.textContent = `Tracking ${landmarksList.length} hand(s) successfully.`;
-      } else {
-        camDot.classList.remove('active');
-        hudCamText.textContent = 'Hand Tracking: Searching';
-        handStatus.textContent = 'No hands detected. Position hands in camera view.';
-      }
-
-      for (let hIdx = 0; hIdx < settings.maxHands; hIdx++) {
-        const rig = handVisuals[hIdx];
-        if (hIdx < landmarksList.length) {
-          rig.group.visible = true;
-          const rawLM = landmarksList[hIdx];
-
-          if (rig.smoothedLandmarks.length !== 21) {
-            rig.smoothedLandmarks = rawLM.map(pt => ({ x: pt.x, y: pt.y, z: pt.z }));
-          }
-
-          const alpha = 0.45;
-          for (let i = 0; i < 21; i++) {
-            rig.smoothedLandmarks[i].x = lerp(rig.smoothedLandmarks[i].x, rawLM[i].x, alpha);
-            rig.smoothedLandmarks[i].y = lerp(rig.smoothedLandmarks[i].y, rawLM[i].y, alpha);
-            rig.smoothedLandmarks[i].z = lerp(rig.smoothedLandmarks[i].z, rawLM[i].z, alpha);
-          }
-
-          const worldPts = rig.smoothedLandmarks.map(pt => {
-            let px = (settings.mirror ? pt.x : (1 - pt.x) - 0.5) * 6;
-            let py = (1 - pt.y) * 4.5 + 0.5;
-            let pz = (pt.z || 0) * -3;
-            return new THREE.Vector3(px, py, pz);
-          });
-
-          for (let i = 0; i < 21; i++) {
-            rig.jointMeshes[i].position.copy(worldPts[i]);
-          }
-          const wrist = worldPts[0];
-          rig.palmMesh.position.copy(wrist);
-          rig.body.position.set(wrist.x, wrist.y, wrist.z);
-          rig.body.velocity.set(
-            (wrist.x - (rig.prevWristX || wrist.x)) * 60,
-            (wrist.y - (rig.prevWristY || wrist.y)) * 60,
-            (wrist.z - (rig.prevWristZ || wrist.z)) * 60
-          );
-          rig.prevWristX = wrist.x;
-          rig.prevWristY = wrist.y;
-          rig.prevWristZ = wrist.z;
-
-          const thumbTip = worldPts[4];
-          const indexTip = worldPts[8];
-          const pinchDist = dist3(thumbTip, indexTip);
-          const pinchHUD = $('#hud-pinch');
-          if (pinchDist < 0.22) {
-            if (pinchHUD) pinchHUD.textContent = 'Pinching';
-            tetherLine.geometry.setFromPoints([thumbTip, indexTip]);
-            tetherLine.visible = true;
-
-            if (!grabbedObject && dynamicObjects.length > 0) {
-              let nearest = null;
-              let minDist = 0.6;
-              const midPoint = new THREE.Vector3().addVectors(thumbTip, indexTip).multiplyScalar(0.5);
-              for (const entry of dynamicObjects) {
-                const d = dist3(entry.mesh.position, midPoint);
-                if (d < minDist) {
-                  minDist = d;
-                  nearest = entry;
-                }
-              }
-              if (nearest) {
-                grabbedObject = nearest;
-                grabbedObject.body.type = CANNON.Body.KINEMATIC;
-                beep(440, 0.08);
-              }
-            }
-          } else if (pinchDist > 0.32) {
-            if (pinchHUD) pinchHUD.textContent = 'Open';
-            tetherLine.visible = false;
-
-            if (grabbedObject) {
-              grabbedObject.body.type = CANNON.Body.DYNAMIC;
-              grabbedObject.body.velocity.set(rig.body.velocity.x * 1.5, Math.max(0, rig.body.velocity.y * 1.2), rig.body.velocity.z * 1.5);
-              grabbedObject = null;
-              beep(300, 0.08);
-            }
-          }
-
-          if (grabbedObject) {
-            const midPoint = new THREE.Vector3().addVectors(thumbTip, indexTip).multiplyScalar(0.5);
-            grabbedObject.body.position.set(midPoint.x, midPoint.y, midPoint.z);
-            grabbedObject.mesh.position.copy(midPoint);
-            grabbedObject.mesh.quaternion.copy(grabbedObject.body.quaternion);
-          }
-
-        } else {
-          rig.group.visible = false;
-        }
-      }
-
-      cageHelper.visible = settings.cage;
-      depthGuidesGroup.visible = settings.depthGuides;
-    });
-
-    btnCam.addEventListener('click', async () => {
-      const videoEl = $('#video-preview');
-      if (!isTrackingActive) {
-        try {
-          const deviceId = $('#device-select').value;
-          const constraints = {
-            video: {
-              deviceId: deviceId ? { exact: deviceId } : undefined,
-              width: { ideal: 640 },
-              height: { ideal: 480 }
-            }
-          };
-          const stream = await navigator.mediaDevices.getUserMedia(constraints);
-          videoEl.srcObject = stream;
-          await videoEl.play();
-
-          cameraInstance = new Camera(videoEl, {
-            onFrame: async () => {
-              if (inFlight) return;
-              inFlight = true;
-              await hands.send({ image: videoEl });
-            },
-            width: 640,
-            height: 480
-          });
-          cameraInstance.start();
-          isTrackingActive = true;
-          btnCam.textContent = 'Stop Camera';
-          btnCam.classList.remove('primary');
-          btnCam.classList.add('danger');
-          handStatus.textContent = 'Camera started. Initializing MediaPipe hand tracking...';
-        } catch (err) {
-          handStatus.textContent = `Camera access error: ${err.message || err}`;
-          camDot.classList.remove('active');
-          hudCamText.textContent = 'Hand Tracking: Error';
-        }
-      } else {
-        if (videoEl && videoEl.srcObject) {
-          const tracks = videoEl.srcObject.getTracks();
-          for (const t of tracks) t.stop();
-          videoEl.srcObject = null;
-        }
-        if (cameraInstance) {
-          try { cameraInstance.stop(); } catch(e){}
-          cameraInstance = null;
-        }
-        isTrackingActive = false;
-        btnCam.textContent = 'Start Camera';
-        btnCam.classList.remove('danger');
-        btnCam.classList.add('primary');
-        camDot.classList.remove('active');
-        hudCamText.textContent = 'Hand Tracking: Off';
-        handStatus.textContent = 'Camera is off. Start to interact with hands.';
-        for (const rig of handVisuals) rig.group.visible = false;
-        tetherLine.visible = false;
-      }
-    });
-
-    if (navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) {
-      navigator.mediaDevices.enumerateDevices().then((devices) => {
-        const select = $('#device-select');
-        select.innerHTML = '<option value="">Default Camera</option>';
-        for (const d of devices) {
-          if (d.kind === 'videoinput') {
-            const opt = document.createElement('option');
-            opt.value = d.deviceId;
-            opt.textContent = d.label || `Camera ${select.options.length}`;
-            select.appendChild(opt);
-          }
-        }
-      }).catch(() => {});
-    }
-
-    // ============ animation loop ============
+    // ============ Main Animation Loop ============
     const clock = new THREE.Clock();
     let frameCount = 0;
-    let lastFpsUpdate = 0;
+    let lastFpsUpdate = performance.now();
     const hudFps = $('#hud-fps');
 
     function animate() {
       requestAnimationFrame(animate);
-      const dt = clock.getDelta();
+      const dt = Math.min(clock.getDelta(), 0.05);
       const now = performance.now();
 
+      // FPS telemetry
       frameCount++;
       if (now - lastFpsUpdate >= 500) {
-        const fps = Math.round((frameCount * 1000) / (now - lastFpsUpdate));
-        if (hudFps) hudFps.textContent = String(fps);
+        hudFps.textContent = String(Math.round((frameCount * 1000) / (now - lastFpsUpdate)));
         frameCount = 0;
         lastFpsUpdate = now;
       }
 
-      if (!settings.paused) {
-        world.step(1 / 60, dt, 3);
-      }
+      // Smooth fade-in / fade-out & heat decay on hand rigs
+      for (const rig of handRigs) {
+        const seenRecently = isTrackingActive && (now - rig.lastSeenTime < 260);
+        const targetOpacity = seenRecently ? 1 : 0;
+        rig.opacity = lerp(rig.opacity, targetOpacity, seenRecently ? 0.35 : 0.12);
+        rig.contactHeat = Math.max(0, rig.contactHeat - dt * 1.8);
 
-      for (const entry of dynamicObjects) {
-        entry.mesh.position.copy(entry.body.position);
-        entry.mesh.quaternion.copy(entry.body.quaternion);
-
-        if (entry.body.position.y < -5 || Math.abs(entry.body.position.x) > 15 || Math.abs(entry.body.position.z) > 15) {
-          entry.body.position.set(rand(-1, 1), 5, rand(-1, 1));
-          entry.body.velocity.set(0, 0, 0);
-          entry.body.angularVelocity.set(0, 0, 0);
+        if (rig.opacity < 0.02) {
+          rig.group.visible = false;
+          rig.tetherLine.visible = false;
+          rig.pinchRing.visible = false;
+          if (rig.grabEntry) onGripRelease(rig);
+          rig.body.collisionFilterMask = 0;
+          rig.body.position.set(0, -20, 0);
+        } else {
+          rig.group.visible = true;
+          rig.body.collisionFilterMask = 1;
+          applyHandVisualMode(rig);
         }
       }
 
-      if (settings.autoFrame && dynamicObjects.length > 0) {
-        const targetPos = dynamicObjects[0].mesh.position;
-        controls.target.lerp(targetPos, 0.05);
+      // Physics step + grabbed spring update
+      if (!settings.paused) {
+        updateGrabPhysics();
+        world.step(1 / 60, dt, 3);
+      }
+
+      // Sync meshes, emissive pulse, and out-of-bounds recovery
+      for (const entry of dynamicObjects) {
+        const p = entry.body.position;
+        if (
+          !Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(p.z) ||
+          p.y < -2 || p.y > ARENA.yMax + 2 || Math.abs(p.x) > ARENA.x + 2 || Math.abs(p.z) > ARENA.z + 2
+        ) {
+          p.set(clamp(p.x || 0, -ARENA.x + 1, ARENA.x - 1), 3.5, clamp(p.z || 0, -ARENA.z + 1, ARENA.z - 1));
+          entry.body.velocity.set(0, 0, 0);
+          entry.body.angularVelocity.set(0, 0, 0);
+        }
+
+        entry.mesh.position.set(p.x, p.y, p.z);
+        entry.mesh.quaternion.set(
+          entry.body.quaternion.x,
+          entry.body.quaternion.y,
+          entry.body.quaternion.z,
+          entry.body.quaternion.w
+        );
+
+        if (entry.pulseTimer > 0) {
+          entry.pulseTimer = Math.max(0, entry.pulseTimer - dt);
+          setObjectEmissive(entry, 0xff9f0a, entry.pulseTimer * 2.2);
+          if (entry.pulseTimer === 0 && entry === activeObject) {
+            setObjectEmissive(entry, 0x0a84ff, 0.25);
+          }
+        }
+      }
+
+      // Optional auto-framing on active/latest object
+      if (settings.autoFrame && !settings.cameraLock) {
+        const focus = activeObject || dynamicObjects[dynamicObjects.length - 1];
+        if (focus) controls.target.lerp(focus.mesh.position, 0.06);
       }
 
       controls.update();
       renderer.render(scene, camera);
     }
+
     animate();
   </script>
 </body>
